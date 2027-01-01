@@ -81,7 +81,18 @@ for (const top of ['"_TOP"', '"_T"', '"_O" "_T"', '"_O" "_TOP"']) { const h = st
 
 { const h = start(); h.host.open3d = async () => { h.seen.push('3D tab'); return null; }; await script('VIEW T\nLINE 0,0 1,1 \n', h); same(h.seen, ['3D tab'], 'a script: VIEW T is the 3D view, as before'); }
 
+// names that are also a pattern, a command or a setting
+const withSheets = async (...names) => { const h = start(); for (const n of names) await lisp('(command "_.-LAYOUT" "_N" "' + n + '")', h); return h; };
+for (const [all, del, left] of [[['Plan, 1', 'Plan', 'Other'], 'Plan, 1', ['Plan', 'Other']], [['2*4', '2x4', '2 by 4'], '2*4', ['2x4', '2 by 4']], [['2x4', '2 by 4', 'Roof'], '2*4', ['Roof']]]) { const h = await withSheets(...all); await lisp('(command "_.-LAYOUT" "_D" "' + del + '")', h); same(sheets(h), left, 'Delete "' + del + '" of ' + all.join(' | ') + ': the sheet with that very name first'); }
+{ const h = await withSheets('A,B', 'A', 'B'); await script('-LAYOUT D A,B\n', h); same(sheets(h), ['A', 'B'], 'the same in a script'); }
+{ const h = start(); h.eng.variableCommand ||= (n) => (/^(OSMODE|CLAYER)$/i.test(n) ? { name: n, fn: async (c) => { h.seen.push(n + ' ' + await c.string('New value')); } } : null); await script('-LAYOUT N\nOSMODE 33\n', h); same([sheets(h), h.seen], [['Layout1'], ['OSMODE 33']], 'a script: a setting on the next line is no name of a sheet'); h.host.open3d = async () => { h.seen.push('3D tab'); return null; }; await lisp('(command "_.-LAYOUT" "_D" "*")', h); h.seen.length = 0; await script('VIEW R\nCLAYER 0\n', h); same(h.seen, ['3D tab', 'CLAYER 0'], 'nor of a view'); }
+{ const h = start(); let rest = ['N', 'LINE', '0,0', '1,1', '']; h.eng.run('LAYOUT'); await wait(3); while (rest.length) { const a = rest.shift(), then = rest.slice(); h.eng.ahead = () => then; if (h.eng.running) h.eng.text(a); else h.eng.run(a); await wait(8); } h.eng.ahead = null; same([sheets(h), h.doc.layout ? h.doc.layout.entities.size > 0 : false], [['Layout1'], true], 'a toolbar button: the next command, without an underscore, is no name'); }
+{ const h = start(); const n = h.doc.all().length; await script('ATTSYNC\nCIRCLE 0,0 1\nLINE 0,0 1,1 \n', h); same([h.fine, h.doc.all().length], [true, n + 2], 'a script: ATTSYNC without attributes lets the next lines be'); const k = await lisp('(command "_.ATTSYNC" "")'); same(k.fine, true, 'and a routine goes on'); }
+{ const h = start(); h.doc.ucsNamed = [{ name: 'Here', x: 1, y: 2, ang: 0 }]; await lisp('(command "_.UCS" "_N" "?")', h); same([h.fine, h.said.some((s) => s.includes('Here'))], [true, true], 'UCS _N ? lists the named ones, as before'); }
+{ const h = await lisp('(command "_.-GROUP" "_C" "G1" "" (ssget "_X") "")'); await lisp('(command "_.-GROUP" "_REN" "G1" "")', h); same([h.said.some((s) => /Error: /.test(s)), h.fine], [false, true], '-GROUP: Enter at the new name ends it'); }
+
 // -UNITS
+{ const h = start(), was = [h.doc.meta.lunits, h.doc.undoStack.length]; await lisp('(command "_.-UNITS" 4 8 7)', h); same([h.doc.meta.lunits, h.doc.undoStack.length], was, 'a refused answer changes nothing'); }
 const units = (h) => [h.doc.meta.lunits, h.doc.meta.luprec, h.doc.meta.aunits, h.doc.meta.auprec];
 for (const [code, want] of [['2 3 1 2 0 "_N"', [2, 3, 0, 2]], ['"4" "16" "5" "1" "" ""', [4, 4, 4, 1]], ['4 256 2 0 0 "_N"', [4, 8, 1, 0]], ['"" ""', null]]) if (want) { const h = await lisp('(command "_.-UNITS" ' + code + ')'); same([h.fine, units(h)], [true, want], '-UNITS ' + code); }
 { const h = await lisp('(command "_.-UNITS" 2 3 1 2 90 "_Y")'); same([h.fine, h.said.some((s) => s.startsWith('Angles still start at east'))], [true, true], '-UNITS with another direction: it says so'); }

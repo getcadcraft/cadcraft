@@ -57,7 +57,7 @@ function viewLine(c) {
   const [a, b] = nextAnswers(c), is = (x, re) => typeof x === 'string' && re.test(x);
   const have = () => (c.doc.views || []).some((v) => (v.layout ?? null) === (c.doc.layout?.name ?? null) && v.name.toLowerCase() === String(b).trim().toLowerCase());
   if (is(a, /^(\?|_(S|SAVE|W|WINDOW|D|DELETE|RESTORE))$/i)) return 'named';
-  if (is(a, /^_?(R|S|W|D|RESTORE|SAVE|WINDOW|DELETE)$/i) && b && (have() || asName(c, b))) return 'named';
+  if (is(a, /^_?(R|S|W|D|RESTORE|SAVE|WINDOW|DELETE)$/i) && b && (have() || asName(c, b, 'VIEW'))) return 'named';
   return !in3d(c) && inRoutine(c, 'VIEW') && (is(a, /^_?T(OP)?$/i) || (is(a, /^_?O(RTHOGRAPHIC)?$/i) && is(b, /^_?T(OP)?$/i))) ? 'top' : '';
 }
 async function need3d(c) {

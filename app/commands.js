@@ -4545,7 +4545,7 @@ def('ATTIN', [], async (c) => {
 
 def('ATTSYNC', [], async (c) => {
   const names = namedBlocks(c.doc).filter((n) => (c.doc.blocks.get(n).attdefs || []).length || refsOf(c.doc, n).some((r) => r.e.attrs));
-  if (!names.length && !(c.engine.ahead && nextAnswers(c).length)) { c.print(t('cmd.attsync.none')); return; }   // a routine's answers are read all the same
+  if (!names.length && !(c.engine.ahead && /^_?(N|NAME|S|SELECT|A|ALL)$/i.test(nextAnswers(c)[0]))) { c.print(t('cmd.attsync.none')); return; }   // a routine's answers are read all the same
   const k = await c.keyword(t('cmd.attsync.ask'), { options: [opt('N', 'Name'), opt('S', 'Select'), opt('A', 'All')], default: 'S' });
   const o = kw(k, 'S');
   let list;
@@ -4837,10 +4837,10 @@ async function newSheet(c, named = '') {
 
 // ---- -LAYOUT (FX.606): the sheet tabs from the command line, as AutoCAD's -LAYOUT: New, Copy, Delete, Rename, Move, Set, ?
 // (Enter = Set; LAYOUT asks the same with Enter = New.) layout-ops.js does the work.
-def('-LAYOUT', ['LAYOUTOPT'], (c) => sheetOptions(c, 'S'), { noRepeat: true, helpKey: 'cmd.layouts.help' });
-def('LAYOUT', ['LO'], (c) => sheetOptions(c, 'N'), { noRepeat: true, helpKey: 'cmd.layout.new_sheet_title_block' });
+def('-LAYOUT', ['LAYOUTOPT'], (c) => sheetOptions(c, 'S', '-LAYOUT'), { noRepeat: true, helpKey: 'cmd.layouts.help' });
+def('LAYOUT', ['LO'], (c) => sheetOptions(c, 'N', 'LAYOUT'), { noRepeat: true, helpKey: 'cmd.layout.new_sheet_title_block' });
 
-async function sheetOptions(c, dflt) {
+async function sheetOptions(c, dflt, self) {
   const doc = c.doc;
   let O = null;   // layout-ops.js, loaded once an option needs it (the question comes first, so typed-ahead answers meet it)
   const named = async (prompt) => {
@@ -4855,7 +4855,7 @@ async function sheetOptions(c, dflt) {
   const o = String(k?.option ?? k ?? '').toUpperCase() || dflt;
   if (o === '?') { c.print(doc.layouts.length ? t('layoutops.list', { list: doc.layouts.map((l) => l.name).join(', ') }) : t('layoutops.none')); return; }
   // what a script or a LISP routine gives comes as names, also when there is no such sheet: read them, so that no name is taken for a command
-  const given = () => (c.engine.ahead && asName(c, nextAnswers(c)[0]));
+  const given = () => (c.engine.ahead && asName(c, nextAnswers(c)[0], self));
   O = await import('./layout-ops.js');
   if (o === 'N') {
     const name = given() ? String(await c.string(t('cmd.layouts.newsheet')) ?? '').trim() : '';
@@ -4863,7 +4863,7 @@ async function sheetOptions(c, dflt) {
     return newSheet(c, name);
   }
   if (!doc.layouts.length && !given()) { c.print(t('layoutops.none')); return; }
-  const pattern = o === 'D' && given() && /[*,]/.test(nextAnswers(c)[0]) ? String(await c.string(t('cmd.layouts.which'))).trim().toUpperCase() : null;
+  const pattern = o === 'D' && given() && /[*,]/.test(nextAnswers(c)[0]) && !O.sheetNamed(doc, nextAnswers(c)[0].trim()) ? String(await c.string(t('cmd.layouts.which'))).trim().toUpperCase() : null;
   if (pattern) {   // a routine: "*" or "A*,B*"
     const gone = doc.layouts.filter((l) => wcmatch(l.name.toUpperCase(), pattern));
     doc.change('DELETE SHEET', () => { for (const l of gone) O.deleteLayout(doc, l); });
@@ -5005,7 +5005,7 @@ def('UCS', [], async (c) => {
   const cur = c.doc.ucs;
   const ask = () => c.point(t('cmd.ucs.origin'), { options: [opt('NA', 'NAmed'), opt('OB', 'OBject'), opt('P', 'Previous'), opt('W', 'World'), opt('Z', 'Z'), opt('3', '3point'), opt('F', 'Face'), ...(inRoutine(c, 'UCS') ? UCS_LINE : c.engine.ahead ? UCS_LINE.filter((o) => !'NO'.includes(o.key)) : [])], default: 'World' });
   let r = await ask(), alone = false;   // alone: an origin, with no question for the X axis
-  while (r?.option === 'N') { alone = true; r = await ask(); }
+  while (r?.option === 'N') { if (nextAnswers(c)[0] === '?') { r = { option: 'NA' }; break; } alone = true; r = await ask(); }   // _N ? is NAmed's list
   if (r?.option === 'O' && !isPoint(nextAnswers(c)[0]) && isObjects(nextAnswers(c)[0])) r = { option: 'OB' };   // (command "_.UCS" "_O" an object)
   if (r?.option === 'O' || r?.option === 'M') { alone = true; r = await c.point(t('cmd.ucs.p_origin')); }
   const key = r === 'World' ? 'W' : r?.option === 'E' ? 'OB' : r?.option;

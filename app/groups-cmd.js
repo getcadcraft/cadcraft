@@ -34,11 +34,12 @@ function wantsLine(c) {
 }
 async function groupLine(c) {
   const doc = c.doc, k = kw(await c.keyword(t('groups.line.option'), { options: LINE }));
-  const name = async (prompt, problem) => (await c.keyword(prompt, { options: [], accept: (s) => { const bad = problem(s.trim()); if (bad) c.print(t(bad, { name: s })); return bad ? null : { s: s.trim() }; } })).value.s;
+  const name = async (prompt, problem) => (await c.keyword(prompt, { options: [], accept: (s) => { const bad = problem(s.trim()); if (bad) c.print(t(bad, { name: s })); return bad ? null : { s: s.trim() }; } }))?.value?.s;   // Enter: nothing, and the command ends
   const fresh = (s) => (s === '*' ? null : nameProblem(doc, s) && 'groups.name.' + nameProblem(doc, s));
   const members = async (prompt) => [...await plainPicks(() => c.select(t(prompt), { fresh: true }))].filter((id) => { const e = doc.get(id); return e && e.type !== 'viewport' && doc.editable(e); });
   if (k === 'C') {
     let g = await name(t('groups.group.name'), fresh);
+    if (!g) return;
     if (g === '*') g = unnamedName(doc);
     const desc = (await c.string(t('groups.group.desc'))).trim().slice(0, 240), ids = await members('groups.group.select');
     if (!ids.length) { c.print(t('groups.group.nothing')); return; }
@@ -46,9 +47,10 @@ async function groupLine(c) {
     c.print(t('groups.group.made', { name: shown({ name: g }), n: ids.length }));
     return;
   }
-  const g = findGroup(doc, await name(t('groups.ask_name'), (s) => (findGroup(doc, s) ? null : 'groups.name.unknown')));
+  const of = await name(t('groups.ask_name'), (s) => (findGroup(doc, s) ? null : 'groups.name.unknown')), g = of && findGroup(doc, of);
+  if (!g) return;
   if (k === 'E') { doc.change('UNGROUP', () => ungroup(doc, g)); c.print(t('groups.ungroup.done', { n: 1, list: shown({ name: g }) })); return; }
-  if (k === 'REN') { const to = await name(t('groups.edit.newname'), fresh); doc.change('GROUPEDIT', () => setGroupInfo(doc, g, { rename: to })); c.print(t('groups.edit.renamed', { from: shown({ name: g }), to })); return; }
+  if (k === 'REN') { const to = await name(t('groups.edit.newname'), fresh); if (!to) return; doc.change('GROUPEDIT', () => setGroupInfo(doc, g, { rename: to })); c.print(t('groups.edit.renamed', { from: shown({ name: g }), to })); return; }
   if (k === 'S') {
     const on = kw(await c.keyword(t('groups.edit.selectable'), { options: [{ key: 'Y', label: t('opt.yes') }, { key: 'N', label: t('opt.no') }], default: 'Y' }), 'Y') !== 'N';
     doc.change('GROUPEDIT', () => setGroupInfo(doc, g, { selectable: on }));
