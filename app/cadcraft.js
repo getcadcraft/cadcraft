@@ -291,6 +291,7 @@ import './textmask-cmd.js';   // TEXTMASK (0.5 WL.8, cad-files)
 import './wipeout-cmd.js';   // WIPEOUT (0.14 MW.337): wipeouts hide what is under them
 import './tcircle-cmd.js';   // TCIRCLE (0.14 MW.163)
 import './donut-cmd.js';   // DONUT, SOLID
+import './familiar-cmd.js';   // OPTIONS, DSETTINGS, HYPERLINK, MREDO, ADDSELECTED
 import './oops-cmd.js';   // OOPS, BASE, REVERSE
 import './text-count-cmd.js';   // TCOUNT, TORIENT
 import './scaletext-cmd.js';   // SCALETEXT, JUSTIFYTEXT
@@ -1032,6 +1033,7 @@ function init(root) {
   }
   // the snap menu opens from the chevron, a right-click on Snap (as in AutoCAD) and the OSNAP / DDOSNAP commands
   const snapMenu = ui.snapKinds.closest('details');
+  host.openSettings = () => { const b = document.querySelector('[data-settings-open]'); b?.click(); return !!b; };   // OPTIONS
   host.openSnapKinds = () => {
     ui.snapKinds.querySelectorAll('input').forEach((box, i) => { box.checked = settings.kinds.has(SNAP_KINDS[i]); });
     snapMenu.open = true;

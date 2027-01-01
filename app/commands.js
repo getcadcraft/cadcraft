@@ -1939,7 +1939,7 @@ def('MLEADER', ['MLD', 'MLEAD'], async (c) => {
   if (!String(made.s).trim()) c.print(t('cmd.mld.notext'));
 }, { helpKey: 'cmd.mld.help' });
 
-def('TEXTEDIT', ['ED', 'DDEDIT'], async (c) => {
+def('TEXTEDIT', ['ED', 'DDEDIT', 'MTEDIT'], async (c) => {
   const pre = [...c.host.selection].map((id) => c.doc.get(id)).filter((e) => (e?.type === 'text' || e?.type === 'mleader' || e?.type === 'tolerance') && c.doc.editable(e));
   const once = pre.length > 0;   // started on selected text (a double-click): edit that, then end
   c.host.setSelection(new Set());
@@ -5071,7 +5071,7 @@ def('SHORTCUTS', ['KEYS'], async (c) => {
 }, { noRepeat: true, keepSelection: true, helpKey: 'keys.help' });
 
 // ---- OSNAP / DDOSNAP / SHORTCUTMENU: the object snap menu by name (desktop report 2026-11-05) ----
-def('OSNAP', ['DDOSNAP', 'OSNAPSETTINGS', 'SHORTCUTMENU'], async (c) => {
+def('OSNAP', ['OS', 'DDOSNAP', 'OSNAPSETTINGS', 'SHORTCUTMENU'], async (c) => {
   const line = COMMANDS.get('-OSNAP');
   if (line?.given?.(c.engine)) return line.fn(c);   // drafting-line-cmd.js
   if (!c.host.openSnapKinds) { c.print(t('cmd.osnap.browser')); return; }
@@ -5612,9 +5612,9 @@ def('UNDO', ['U'], async (c) => { if (c.doc.undoStack[c.doc.undoStack.length - 1
 def('REDO', [], async (c) => { const l = c.doc.redo(); c.print(l ? 'Redid ' + l : t('cmd.redo.nothing_redo')); }, { noRepeat: true, noSquash: true, helpKey: 'cmd.redo.redo_what_was_undone' });   // noSquash: the step put back keeps the name of the command that made it
 def('LAYER', ['LA', 'DDLMODES', 'LAYERPALETTE', 'CLASSICLAYER'], async (c) => { if (c.host.layerManager) await c.host.layerManager(); else c.host.showLayers?.(); }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.layer.manager' });   // 0.9.1: the Layer manager dialog
 def('LAYERPANEL', [], async (c) => { c.host.showLayers?.(); }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.layer.show_layers_panel' });
-def('NEW', [], async (c) => { await c.host.newDrawing?.(); }, { noRepeat: true, helpKey: 'cmd.new.start_new_drawing' });
+def('NEW', ['QNEW'], async (c) => { await c.host.newDrawing?.(); }, { noRepeat: true, helpKey: 'cmd.new.start_new_drawing' });
 def('CLOSE', [], async (c) => { if (c.host.tabs) { if (await c.host.tabs.close(c.host.tabs.active)) c.print(t('cmd.close.done')); } }, { noRepeat: true, helpKey: 'cmd.close.help' });   // 0.12 FX.666 (m-1711): close the open drawing (asks about unsaved changes; the last one becomes a new empty drawing)
-def('CLOSEALL', [], async (c) => {   // MW.1215: close every open drawing (doctabs.js closeAll)
+def('CLOSEALL', ['QUIT', 'EXIT'], async (c) => {   // MW.1215: close every open drawing (doctabs.js closeAll)
   if (!c.host.tabs) return;
   if (c.host.opening?.()) { c.print(t('cmd.closeall.opening')); return; }   // a file still being read is not closed half-read
   const r = await c.host.tabs.closeAll();

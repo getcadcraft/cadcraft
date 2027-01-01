@@ -237,7 +237,7 @@ Brings back what the last {{cmd:ERASE}}, {{cmd:BLOCK}} or {{cmd:WBLOCK}} took aw
 
 ### TEXTEDIT
 
-Aliases: `ED`, `DDEDIT`; or double-click a text. `Select a text to edit`, repeated until {{key:Enter}}: each opens in the same box. Started on a selected or double-clicked text, it edits that one and ends.
+Aliases: `ED`, `DDEDIT`, `MTEDIT`; or double-click a text. `Select a text to edit`, repeated until {{key:Enter}}: each opens in the same box. Started on a selected or double-clicked text, it edits that one and ends.
 ### ERASE
 
 Aliases: `E`, `DELETE`; or press {{key:Delete}} with objects selected.
@@ -575,6 +575,18 @@ Aliases: `LEN`. `Select an object to measure [DElta/Percent/Total/DYnamic]`: a p
 ### JOIN
 
 Aliases: `J`. `Select objects to join`. Lines, arcs and open polylines that meet end to end become polylines (closed when the chain closes); lines on one line become one line; arcs of one circle become one arc or the circle. A joined polyline takes the layer, color, linetype and lineweight of the first object, and each part keeps the width it had. The history says how many objects joined and how many did not.
+
+### ADDSELECTED
+
+`Select object`, or the one object you selected before. The command that draws such an object starts, with the object's layer, color, linetype, lineweight, transparency and style: a line gives {{cmd:LINE}}, a text {{cmd:TEXT}} or {{cmd:MTEXT}}, a block reference {{cmd:INSERT}}. Afterwards the current settings are as they were.
+
+### HYPERLINK
+
+Aliases: `-HYPERLINK`. `Enter a hyperlink option [Insert/Remove] <Insert>`, then select objects and type an address: a web page, a file, or a sheet of this drawing. It is the same as the link address in Properties, and {{cmd:PUBLISH}} makes links of them in the PDF.
+
+### OPTIONS
+
+Aliases: `OP`, `PREFERENCES`. Opens the Settings window, as {{key:Mod+,}} does. {{cmd:DSETTINGS}} (aliases `DS`, `SE`) opens the list of object snaps, and says which commands have the other drafting settings.
 
 ### MATCHPROP
 
@@ -1477,7 +1489,7 @@ Aliases: `NV`, `VIEWS`. `Enter an option [?/Restore/Save/Window/Delete] <Restore
 
 ### UNDO and REDO
 
-Aliases: `U` for {{cmd:UNDO}}; {{cmd:REDO}} has none. Also {{key:Mod+Z}} and {{key:Mod+Y}}.
+Aliases: `U` for {{cmd:UNDO}}; {{cmd:REDO}} has none. Also {{key:Mod+Z}} and {{key:Mod+Y}}. {{cmd:MREDO}} redoes several steps at once: type a number, `A` for all or {{key:Enter}} for the last one.
 
 ### LAYER
 
@@ -1515,9 +1527,9 @@ Save as at the command line, for scripts: `File format [DWG/DXF/Binary DXF/R12]`
 
 ### NEW, OPEN, SAVE, SAVEAS, DXFOUT
 
-{{cmd:NEW}} starts an empty drawing and {{cmd:OPEN}} opens a DWG or DXF, each in its own tab over the drawing (an untouched new drawing is used instead of a new tab). Closing a tab with unsaved changes asks first. See [Split the screen](topic:split-screen).
+{{cmd:NEW}} (alias `QNEW`) starts an empty drawing and {{cmd:OPEN}} opens a DWG or DXF, each in its own tab over the drawing (an untouched new drawing is used instead of a new tab). Closing a tab with unsaved changes asks first. See [Split the screen](topic:split-screen).
 
-{{cmd:CLOSE}} closes the open drawing, asking first when it has unsaved changes. {{cmd:CLOSEALL}} closes every open drawing, with one question naming the drawings that have unsaved changes ({{ui:Cancel}}, {{ui:Close all without saving}} or {{ui:Ask for each}}). Neither is repeated by {{key:Enter}} or {{key:Space}}. See [Files: what opens, what saves](topic:files#saving).
+{{cmd:CLOSE}} closes the open drawing, asking first when it has unsaved changes. {{cmd:CLOSEALL}} (also `QUIT` and `EXIT`) closes every open drawing, with one question naming the drawings that have unsaved changes ({{ui:Cancel}}, {{ui:Close all without saving}} or {{ui:Ask for each}}). Neither is repeated by {{key:Enter}} or {{key:Space}}. See [Files: what opens, what saves](topic:files#saving).
 
 {{cmd:SAVE}} (alias `QSAVE`, also {{key:Mod+S}}) downloads a copy in the drawing's format: DWG if it was opened from a DWG, DXF if from a DXF. A new drawing uses the format last chosen in Save as in this browser, else DWG.
 

@@ -4230,6 +4230,34 @@
   "cmd.laymcur.help": "Make the layer of the object you pick current",
   "cmd.laymcur.pick": "Select object whose layer will become current",
   "cmd.laymcur.done": "{layer} is now the current layer.",
+  "familiar.options.help": "Open the Settings window",
+  "familiar.options.browser": "The Settings window is in the app.",
+  "familiar.dsettings.help": "Open the list of object snaps, and see where the other drafting settings are",
+  "familiar.dsettings.rest": "Object snaps are in the list. The others are commands: GRID, SNAP, POLARANG and ORTHO. OPTIONS opens the Settings window.",
+  "hlink.help": "Give the selected objects a link address, or take it off",
+  "hlink.option": "Enter a hyperlink option",
+  "hlink.select": "Select objects:",
+  "hlink.address": "Enter hyperlink address",
+  "hlink.place": "Enter named location",
+  "hlink.about": "Enter hyperlink description",
+  "hlink.none": "No address, so nothing is changed.",
+  "hlink.done": {
+    "one": "{n} object has the link {url} now.",
+    "other": "{n} objects have the link {url} now."
+  },
+  "hlink.removed": {
+    "one": "The link is taken off {n} object.",
+    "other": "The links are taken off {n} objects."
+  },
+  "mredo.help": "Redo several undone steps at once",
+  "mredo.ask": "Enter number of actions",
+  "mredo.done": {
+    "one": "{n} step is redone.",
+    "other": "{n} steps are redone."
+  },
+  "addsel.help": "Draw another object of the kind you pick, with its layer, color, linetype and style",
+  "addsel.pick": "Select object:",
+  "addsel.other": "There is no command that draws another object of this kind. Nothing is changed.",
   "oops.help": "Bring back what the last ERASE, BLOCK or WBLOCK took away, and keep what you did since",
   "oops.done": {
     "one": "{n} object is back.",
