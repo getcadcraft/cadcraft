@@ -30,7 +30,7 @@ const again = (doc) => open(writeDxf(doc).text);
 
 let doc = open(FILE);
 same([big(doc), big(again(doc))], ['bigfont.shx', 'bigfont.shx'], 'the file\'s big font is read and written');
-for (const [patch, what] of [[{ h: 5 }, 'height'], [{ wf: 0.8 }, 'width factor'], [{ obl: 0.2 }, 'slant'], [{ ann: true }, 'Annotative'], [{ font: 'simplex.shx' }, 'another SHX font']]) {
+for (const [patch, what] of [[{ h: 5 }, 'height'], [{ wf: 0.8 }, 'width factor'], [{ obl: 0.2 }, 'slant'], [{ ann: true }, 'Annotative'], [{ font: 'simplex.shx' }, 'another SHX font'], [{ font: 'ROMANC' }, 'another SHX font, named without .shx']]) {
   doc = open(FILE); TS.modifyStyle(doc, 'kanji', patch);
   same([big(doc), big(again(doc))], ['bigfont.shx', 'bigfont.shx'], what + ' changed: the big font stays, in the DXF too');
 }

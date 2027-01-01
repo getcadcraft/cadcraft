@@ -9,6 +9,7 @@
  * DXF writer already expects. Changing a style changes the text that uses it, in one undo step.
  */
 import { fontName } from './font.js';
+import { isShapeFont } from './shx-lib.js';
 import { withAnnotative, annoScaleOf } from './anno-scale-cad.js';   // MW.568: an annotative style
 import { mmPerDrawingUnit } from './units.js';
 
@@ -79,7 +80,7 @@ export function modifyStyle(doc, name, patch) {
   const n = findName(doc, name);
   if (!n) return { error: 'missing' };
   const was = styleOf(doc, n), next = valid({ ...was, ...patch });
-  if (next.font !== was.font && !/\.shx$/i.test(next.font) && !('big' in patch)) delete next.big;   // only an SHX font has a big font beside it
+  if (next.font !== was.font && !isShapeFont(next.font) && !('big' in patch)) delete next.big;   // only a shape font has a big font beside it
   const users = uses(doc, n);
   doc.change('STYLE', () => {
     doc.setStyle('textStyles', n, next);
