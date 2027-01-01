@@ -24,7 +24,7 @@
 import { mmul } from './m3d/vec.js';   // MW.1528
 import { outline2d, trueProfile, curveOutline, curvePath, hasCurve, makePrism, makeBox, makeCylinder, makeWedge, solidsOf, STYLES } from './model3d.js';
 import { t } from './i18n.js';
-import { nextAnswers, asName } from './routine-answers.js';
+import { nextAnswers, asName, inRoutine } from './routine-answers.js';
 import { makeTapered, makeRevolved, makeSwept, leanVolume, keepVolume } from './shapes3d.js';
 import * as G from './geom.js';
 import { installSolid } from './solid-cmd.js';
@@ -52,13 +52,13 @@ function tooSmall(c, k, ...sizes) {
 const in3d = (c) => !!c.host.ws3d?.active;
 
 /** The 3D tab, opened when needed (null in a host without one). */
-/** What a script or a LISP routine wants of VIEW: 'named' (Save, Restore, Window, Delete or ? and a name), 'top' (of the flat drawing), or '' (a 3D view). */
+/** What a script or a LISP routine wants of VIEW: 'named' (Save, Restore, Window, Delete or ? and a name), 'top' (a LISP routine in the flat drawing), or '' (a 3D view). */
 function viewLine(c) {
   const [a, b] = nextAnswers(c), is = (x, re) => typeof x === 'string' && re.test(x);
   const have = () => (c.doc.views || []).some((v) => (v.layout ?? null) === (c.doc.layout?.name ?? null) && v.name.toLowerCase() === String(b).trim().toLowerCase());
   if (is(a, /^(\?|_(S|SAVE|W|WINDOW|D|DELETE|RESTORE))$/i)) return 'named';
   if (is(a, /^_?(R|S|W|D|RESTORE|SAVE|WINDOW|DELETE)$/i) && b && (have() || asName(c, b))) return 'named';
-  return !in3d(c) && (is(a, /^_?T(OP)?$/i) || (is(a, /^_?O(RTHOGRAPHIC)?$/i) && is(b, /^_?T(OP)?$/i))) ? 'top' : '';
+  return !in3d(c) && inRoutine(c, 'VIEW') && (is(a, /^_?T(OP)?$/i) || (is(a, /^_?O(RTHOGRAPHIC)?$/i) && is(b, /^_?T(OP)?$/i))) ? 'top' : '';
 }
 async function need3d(c) {
   if (in3d(c)) return c.host.ws3d;

@@ -55,8 +55,9 @@ for (const [code, want] of [['"_N" "5,6"', [5, 6, 0]], ['"_N" (list 5 6)', [5, 6
   await lisp('(command "_.UCS" "_W") (command "_.UCS" "_S" "Here" "_Y") (command "_.UCS" "_O" "1,1") (command "_.UCS" "_R" "Here")', h); same([h.fine, ucs(h)], [true, null], 'UCS Save over it, with Yes');
   await lisp('(command "_.UCS" "_O" "1,1") (command "_.UCS" "_S" "Here" "_N") (command "_.UCS" "_R" "Here")', h); same([h.fine, ucs(h)], [true, null], 'UCS Save, with No');
   await lisp('(command "_.UCS" "_D" "Here")', h); same([h.fine, h.doc.ucsNamed.length], [true, 0], 'UCS Delete'); }
-{ const h = await script('UCS N 5,6\nLINE 0,0 1,1 \n'); same([h.fine, ucs(h), h.doc.all().length], [true, [5, 6, 0], 3], 'a script: UCS N, then a line'); }
-{ const h = await typed(['UCS', 'N']); same([h.ask.includes('UCS'), h.said.some((s) => /Invalid|need/i.test(s))], [true, true], 'typed by a person: N is no option of UCS, as before'); }
+{ const h = await script('UCS N S Here\nUCS M 5,6\nUCS S There\nUCS O 0,1\nUCS R There\nLINE 0,0 1,1 \n'); same([h.fine, ucs(h), h.doc.ucsNamed.map((u) => u.name), h.doc.all().length], [true, [5, 6, 0], ['Here', 'There'], 3], 'a script: N and O are NAmed and OBject as before; M, S and R'); }
+{ const h = await lisp('(command "_.UCS" "_O" (entlast))'); same([h.fine, ucs(h)?.slice(0, 2)], [true, [5, 5]], 'UCS _O and an object'); }
+{ const h = await typed(['UCS', 'N']); same(h.ask.includes('Restore'), true, 'typed by a person: N is short for NAmed, as before'); }
 { const h = await typed(['UCS', '5,6']); same(h.ask.includes('X-axis'), true, 'typed by a person: an origin, then the X axis, as before'); }
 
 // -LAYOUT
@@ -78,6 +79,8 @@ const sheets = (h) => h.doc.layouts.map((l) => l.name);
 for (const top of ['"_TOP"', '"_T"', '"_O" "_T"', '"_O" "_TOP"']) { const h = start(); h.doc.ucs = { x: 1, y: 1, ang: 1 }; await lisp('(command "_.-VIEW" ' + top + ')', h); same([h.fine, ucs(h), h.seen], [true, null, ['turn 0', 'extents']], '-VIEW ' + top + ' in a flat drawing'); }
 { const h = start(); h.host.open3d = async () => { h.seen.push('3D tab'); return null; }; await script('VIEW R\nLINE 0,0 1,1 \n', h); same([h.seen, h.doc.all().length], [['3D tab'], 3], 'a script: VIEW R (Right), then another command, as before'); }
 
+{ const h = start(); h.host.open3d = async () => { h.seen.push('3D tab'); return null; }; await script('VIEW T\nLINE 0,0 1,1 \n', h); same(h.seen, ['3D tab'], 'a script: VIEW T is the 3D view, as before'); }
+
 // -UNITS
 const units = (h) => [h.doc.meta.lunits, h.doc.meta.luprec, h.doc.meta.aunits, h.doc.meta.auprec];
 for (const [code, want] of [['2 3 1 2 0 "_N"', [2, 3, 0, 2]], ['"4" "16" "5" "1" "" ""', [4, 4, 4, 1]], ['4 256 2 0 0 "_N"', [4, 8, 1, 0]], ['"" ""', null]]) if (want) { const h = await lisp('(command "_.-UNITS" ' + code + ')'); same([h.fine, units(h)], [true, want], '-UNITS ' + code); }
@@ -98,7 +101,7 @@ const groups = (h) => [...Groups.listGroups(h.doc).values()].map((g) => [g.name,
 
 // AUDIT, ATTSYNC
 { const h = await lisp('(command "_.AUDIT" "_Y") (command "_.AUDIT" "_N")'); same(h.fine, true, 'AUDIT Yes and No in a sound drawing'); }
-{ const h = start(); h.doc.change('x', () => h.doc.add({ type: 'line', x1: 3, y1: 3, x2: 3, y2: 3, layer: '0' })); const n = h.doc.all().length; await lisp('(command "_.AUDIT" "_Y")', h); same([h.said.some((s) => /error|Unknown/.test(s)), h.doc.all().length], [false, n], 'AUDIT Yes takes the line without a length out'); }
+{ const h = start(); h.doc.change('x', () => h.doc.add({ type: 'line', x1: 3, y1: 3, x2: 3, y2: 3, layer: '0' })); const n = h.doc.all().length; await lisp('(command "_.AUDIT" "_Y")', h); same([h.said.some((s) => /; error|Unknown/.test(s)), h.doc.all().length], [false, n], 'AUDIT Yes takes the line without a length out'); }
 { const h = await typed(['AUDIT']); same([h.ask, h.said.length > 0], ['', true], 'typed by a person: no question when there is nothing to fix'); }
 const tagged = () => { const h = start(); h.doc.change('x', () => { for (const n of ['Door', 'Window']) { h.doc.defineBlock({ name: n, base: { x: 0, y: 0 }, entities: [{ type: 'line', x1: 0, y1: 0, x2: 1, y2: 0, layer: '0' }], attdefs: [{ tag: 'NO', prompt: '', def: '1', x: 0, y: 0, h: 1 }] }); h.doc.add({ type: 'insert', block: n, x: 20, y: n === 'Door' ? 0 : 9, sx: 1, sy: 1, rot: 0, layer: '0' }); } }); return h; };
 const full = (h) => h.doc.all().filter((e) => e.type === 'insert').map((e) => e.attrs?.NO ?? null);

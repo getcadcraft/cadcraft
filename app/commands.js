@@ -87,7 +87,7 @@ import { installLayerTools } from './layertools.js';
 import { installLayerMove } from './layermove-cmds.js';   // 0.15 VX.2: LAYMCH, COPYTOLAYER
 import { installProps } from './propcmds.js';
 import { installWorkspaceCommands } from './workspace-cmd.js';
-import { inRoutine, nextAnswers, isPoint, edgesFirst, oldArray, isYesNo, asName } from './routine-answers.js';
+import { inRoutine, nextAnswers, isPoint, isObjects, edgesFirst, oldArray, isYesNo, asName } from './routine-answers.js';
 import { unitsLine } from './units-line.js';
 import { wcmatch } from './lisp/wild.js';
 import { purgeLine } from './purge-line.js';   // -PURGE with its answers from a routine or a script
@@ -4994,7 +4994,7 @@ export function afterUcs(c) {
   c.print(ucsLabel(c, u));
   if (u?.frame) c.print(t(c.doc.faceDraw ? 'cmd.ucs.face.note3d' : 'cmd.ucs.face.note'));
 }
-/** The option letters a script or a LISP routine may use at UCS, as other programs have them. */
+/** The option letters a LISP routine may use at UCS, as other programs have them; a script all but N and O, which are short for NAmed and OBject there. */
 const UCS_LINE = [['N', 'New'], ['O', 'Origin'], ['M', 'Move'], ['S', 'Save'], ['R', 'Restore'], ['D', 'Delete'], ['E', 'Entity']].map(([key, label]) => ({ key, label, hidden: true }));
 def('UCS', [], async (c) => {
   if (!c.doc.inModel) {
@@ -5003,9 +5003,10 @@ def('UCS', [], async (c) => {
     return;
   }
   const cur = c.doc.ucs;
-  const ask = () => c.point(t('cmd.ucs.origin'), { options: [opt('NA', 'NAmed'), opt('OB', 'OBject'), opt('P', 'Previous'), opt('W', 'World'), opt('Z', 'Z'), opt('3', '3point'), opt('F', 'Face'), ...(c.engine.ahead ? UCS_LINE : [])], default: 'World' });
+  const ask = () => c.point(t('cmd.ucs.origin'), { options: [opt('NA', 'NAmed'), opt('OB', 'OBject'), opt('P', 'Previous'), opt('W', 'World'), opt('Z', 'Z'), opt('3', '3point'), opt('F', 'Face'), ...(inRoutine(c, 'UCS') ? UCS_LINE : c.engine.ahead ? UCS_LINE.filter((o) => !'NO'.includes(o.key)) : [])], default: 'World' });
   let r = await ask(), alone = false;   // alone: an origin, with no question for the X axis
   while (r?.option === 'N') { alone = true; r = await ask(); }
+  if (r?.option === 'O' && !isPoint(nextAnswers(c)[0]) && isObjects(nextAnswers(c)[0])) r = { option: 'OB' };   // (command "_.UCS" "_O" an object)
   if (r?.option === 'O' || r?.option === 'M') { alone = true; r = await c.point(t('cmd.ucs.p_origin')); }
   const key = r === 'World' ? 'W' : r?.option === 'E' ? 'OB' : r?.option;
   if (!key && alone && !(nextAnswers(c)[0] === '' || isPoint(nextAnswers(c)[0]))) { setUcs(c.doc, { x: r.x, y: r.y, ang: cur ? cur.ang : 0 }); return afterUcs(c); }
