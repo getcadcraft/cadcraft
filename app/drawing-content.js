@@ -249,7 +249,6 @@ export function bringIn(doc, src, picks = {}, { replace = false, fontMissing = n
 
   let layers = null;   // the layer table being built (written once, so it is one undo record)
   const layerTable = () => (layers ||= doc.layerState());
-  const curDim = doc.current.dim, curName = DS.currentName(doc);
 
   /** Keep, replace or add: → 'keep' | 'replace' | 'add'. Only a ticked item (or a nested block of one) is replaced or reported as kept. */
   const decide = (kind, name, exists, ticked) => {
@@ -319,7 +318,6 @@ export function bringIn(doc, src, picks = {}, { replace = false, fontMissing = n
       for (const k of Object.keys(before)) if (!(k in st)) patch[k] = undefined;
       DS.modifyStyle(doc, as, patch);   // its dimensions follow, as in DIMSTYLE
       doc.setStyle('dimStyles', as, st);
-      if (as === DS.currentName(doc)) doc.current.dim = { ...st };
     }
     return as;
   }
@@ -479,22 +477,19 @@ export function bringIn(doc, src, picks = {}, { replace = false, fontMissing = n
     doc.defineBlock({ ...blk, base: { x: 0, y: 0 }, entities: blk.entities.map(move) });
   }
 
-  try {
-    doc.change('CONTENT', () => {
-      for (const n of picks.materials || []) material(n);   // MW.1670
-      for (const n of picks.linetypes || []) linetype(n);
-      for (const n of picks.textStyles || []) textStyle(n);
-      for (const n of picks.layers || []) layer(n);
-      for (const n of picks.dimStyles || []) dimStyle(n);
-      for (const n of picks.mleaderStyles || []) mleaderStyle(n);   // MW.1204
-      for (const n of picks.blocks || []) block(n, true);
-      for (const key of picks.pictures || []) pickedPicture(key);   // MW.1401
-      if (layers && (out.added.some((x) => x.kind === 'layers') || out.replaced.some((x) => x.kind === 'layers'))) doc.setLayerState(layers);
-      for (const r of out.replaced) if (r.kind === 'blocks') { r.inserts = doc.blockUses(r.name); checkNoLoop(doc, r.name); }
-      for (const r of out.added) if (r.kind === 'blocks') checkNoLoop(doc, r.name);
-    });
-  } catch (err) { doc.current.dim = curDim; throw err; }
-  if (doc.current.dim !== curDim) followUndo(doc, curName, curDim, doc.current.dim);
+  doc.change('CONTENT', () => {
+    for (const n of picks.materials || []) material(n);   // MW.1670
+    for (const n of picks.linetypes || []) linetype(n);
+    for (const n of picks.textStyles || []) textStyle(n);
+    for (const n of picks.layers || []) layer(n);
+    for (const n of picks.dimStyles || []) dimStyle(n);
+    for (const n of picks.mleaderStyles || []) mleaderStyle(n);   // MW.1204
+    for (const n of picks.blocks || []) block(n, true);
+    for (const key of picks.pictures || []) pickedPicture(key);   // MW.1401
+    if (layers && (out.added.some((x) => x.kind === 'layers') || out.replaced.some((x) => x.kind === 'layers'))) doc.setLayerState(layers);
+    for (const r of out.replaced) if (r.kind === 'blocks') { r.inserts = doc.blockUses(r.name); checkNoLoop(doc, r.name); }
+    for (const r of out.added) if (r.kind === 'blocks') checkNoLoop(doc, r.name);
+  });
   return out;
 }
 
@@ -509,23 +504,6 @@ function checkNoLoop(doc, root) {
     }
   };
   walk(root);
-}
-
-/**
- * The settings for new dimensions (doc.current.dim) are not part of the undo history. When bring-in replaced the current
- * style they must still go back with its Undo, and come again with Redo: watch where that one step sits.
- */
-function followUndo(doc, name, before, after) {
-  const step = doc.undoStack[doc.undoStack.length - 1];
-  if (!step) return;
-  let undone = false;
-  doc.on((kind) => {
-    if (kind !== 'change') return;
-    const now = doc.redoStack.includes(step) ? true : doc.undoStack.includes(step) ? false : undone;
-    if (now === undone) return;
-    undone = now;
-    if (DS.currentName(doc) === name) doc.current.dim = { ...(undone ? before : after) };
-  });
 }
 
 // ---- hatch patterns and gradient fills (the hatches of the other drawing carry them) ----

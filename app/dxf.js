@@ -21,6 +21,7 @@
 
 import { rounder } from './dxf-save-options.js';   // MW.1255
 import { TextChunks } from './chunks.js';   // PERF.26: lib/textout/chunks.js copied to cadcraft/dev/chunks.js
+import { readNames, nameModel } from './dxf-names.js';
 import { limitsFromHeader, limitsOf } from './limits.js';   // 0.8 D8.2
 import { unescapeText } from './dxf-decode.js';
 import { cleanScales } from './scales.js';
@@ -119,6 +120,7 @@ export function readDxf(text) {
     }
     pend = null;
   }
+  const fileNames = readNames(pairs);   // escapes decoded; a layer or block in other capitals on an object is the table's
 
   const out = { entities: [], layers: [], blocks: [], layouts: [], dimStyle: { ...DIM_DEFAULTS }, meta: { units: '', version: '' }, report: { read: 0, skipped: {}, paperSpace: 0, notes: [] } };
   const header = {};
@@ -279,7 +281,7 @@ export function readDxf(text) {
     };
     // dxf-model.js (copied into other apps) reads one string: a file too big for one string keeps its main drawing, and says so
     if (lengthOf(text) > V8_MAX_STRING) { fillHolders(() => null); out.report.notes.push(t('dxf.read.extras_big')); return; }
-    try { const model = readDxfModel(typeof text === 'string' ? text : partsOf(text).join('')); x = extrasFrom(model); x.classOfHandle = new Map([model.blocks || []].flat().flatMap((b) => b.entities || []).filter((e) => e.type === 'ACAD_PROXY_ENTITY').map((e) => [String(e.handle || '').toUpperCase().replace(/^0+(?=.)/, ''), e.classId])); } catch (err) { fillHolders(() => null); out.report.notes.push(String(err?.message || err)); return; }
+    try { const model = readDxfModel(typeof text === 'string' ? text : partsOf(text).join('')); nameModel(model, fileNames); x = extrasFrom(model); x.classOfHandle = new Map([model.blocks || []].flat().flatMap((b) => b.entities || []).filter((e) => e.type === 'ACAD_PROXY_ENTITY').map((e) => [String(e.handle || '').toUpperCase().replace(/^0+(?=.)/, ''), e.classId])); } catch (err) { fillHolders(() => null); out.report.notes.push(String(err?.message || err)); return; }
     for (const t of EXTRA_TYPES) delete out.report.skipped[t];
     if (x.proxies.length) {   // MW.513: other programs' objects drawn from their pictures (those without one stay listed)
       const rest = (out.report.skipped.ACAD_PROXY_ENTITY || 0) - x.proxies.length;
@@ -485,6 +487,10 @@ export function readDxf(text) {
     i++;
   }
 
+  /** A sheet's or a page setup's plot settings; 1, 2, 4 and 7 are the names of the setup, the printer, the paper and the plot style table. */
+  function plotOf(g) {
+    return rawFromDxf((c) => { const v = val(g, c); return v && (c === 1 || c === 2 || c === 4 || c === 7) ? fileNames.plain(v) : v; }, (v, d = 0) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; });
+  }
   function readObjects() {
     while (i < pairs.length && !(at()[0] === 0 && at()[1].trim() === 'ENDSEC')) {
       if (at()[0] === 0 && at()[1].trim() === 'LAYOUT') {
@@ -494,16 +500,16 @@ export function readDxf(text) {
         const lg = k >= 0 ? g.slice(k) : g;
         const pg = k >= 0 ? g.slice(0, k) : g;
         layoutObjs.push({
-          name: val(lg, 1) || 'Layout', tab: parseInt(val(lg, 71) ?? '0', 10), record: (val(lg, 330) || '').toUpperCase(),
+          name: fileNames.plain(val(lg, 1) || '') || 'Layout', tab: parseInt(val(lg, 71) ?? '0', 10), record: (val(lg, 330) || '').toUpperCase(),
           min: { x: num(lg, 10), y: num(lg, 20) }, max: { x: num(lg, 11), y: num(lg, 21) },
           paperMm: { w: num(pg, 44), h: num(pg, 45) }, units: parseInt(val(pg, 72) ?? '-1', 10), rot: parseInt(val(pg, 73) ?? '0', 10),
-          styleSheet: String(val(pg, 7) || '').trim().slice(0, 64),
-          plot: rawFromDxf((c) => val(pg, c), (v, d = 0) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; }),   // 0.12 ORS3.1
+          styleSheet: fileNames.plain(String(val(pg, 7) || '')).trim().slice(0, 64),
+          plot: plotOf(pg),   // 0.12 ORS3.1
         });
       } else if (at()[0] === 0 && at()[1].trim() === 'PLOTSETTINGS') {   // a named page setup (0.12 ORS3.1)
         i++;
         const g = group();
-        namedPlot.push({ name: val(g, 1) || '', rec: rawFromDxf((c) => val(g, c), (v, d = 0) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; }) });
+        namedPlot.push({ name: fileNames.plain(val(g, 1) || ''), rec: plotOf(g) });
       } else if (at()[0] === 0 && at()[1].trim() === 'PDFDEFINITION') {   // a PDF underlay's file and page (0.7 D7.24)
         i++;
         const g = group();

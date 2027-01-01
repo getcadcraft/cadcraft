@@ -14,10 +14,13 @@
  * one while vlax-for walks the block must not shift the others). Every change goes through doc.change, so a routine's
  * edits stay one undo step with its command. Values: numbers, { i }, strings, { bool }, { vla }, { arr, vt }.
  */
-import { objectName, dxfType } from './dxflist.js';
+import { objectName, dxfType, ownName } from './dxflist.js';
 import { entityBounds, txEntity, mTranslate, mRotate, mScale, mAbout, mMirror, explodeEntity, curveLength, entityArea } from '../geom.js';
 import { dimMeasure } from '../dims.js';
 import { bookOf } from '../book-color.js';   // FX.860
+import { styleNames } from './style-records.js';
+import { currentName as textStyleName, setCurrent as setTextStyle } from '../textstyles.js';
+import { currentName as dimStyleName, setCurrent as setDimStyle } from '../dimstyles.js';
 
 const ERR = (m) => ({ error: 'Automation Error. ' + m });
 const NOTFOUND = ERR('Key not found');
@@ -106,8 +109,8 @@ export function vlaCall(H, op, h, args) {
       case 'Layers': return [...doc.layers.keys()].map((n) => ({ kind: 'Layer', key: n }));
       case 'Layouts': return layoutNames().map((n) => ({ kind: 'Layout', key: n }));
       case 'Linetypes': return ['ByBlock', 'ByLayer', 'Continuous', ...doc.linetypes.keys()].map((n) => ({ kind: 'Linetype', key: n }));
-      case 'TextStyles': return [{ kind: 'TextStyle', key: 'Standard' }];
-      case 'DimStyles': return [{ kind: 'DimStyle', key: 'Standard' }];
+      case 'TextStyles': return styleNames(doc.textStyles).map((n) => ({ kind: 'TextStyle', key: n }));
+      case 'DimStyles': return styleNames(doc.dimStyles).map((n) => ({ kind: 'DimStyle', key: n }));
       case 'Views': return (doc.views || []).map((v) => ({ kind: 'View', key: v.name }));
       case 'Documents': return [{ kind: 'Doc' }];
       default: return null;
@@ -141,6 +144,8 @@ export function vlaCall(H, op, h, args) {
           case 'MODELSPACE': return { vla: { kind: 'Block', key: '*Model_Space' } };
           case 'PAPERSPACE': return { vla: { kind: 'Block', key: doc.layout ? spaceBlockName(doc, doc.layout.entities) : '*Paper_Space' } };
           case 'ACTIVELAYER': return { vla: { kind: 'Layer', key: doc.current.layer } };
+          case 'ACTIVETEXTSTYLE': return { vla: { kind: 'TextStyle', key: textStyleName(doc) } };
+          case 'ACTIVEDIMSTYLE': return { vla: { kind: 'DimStyle', key: dimStyleName(doc) } };
           case 'ACTIVELAYOUT': return { vla: { kind: 'Layout', key: doc.layout ? doc.layout.name : 'Model' } };
           case 'ACTIVESPACE': return I(doc.layout ? 0 : 1);
           case 'SAVED': return B(!doc.dirty);
@@ -322,6 +327,8 @@ export function vlaCall(H, op, h, args) {
     switch (hh.kind) {
       case 'Doc':
         if (P === 'ACTIVELAYER') { const k = v?.vla?.key; if (!doc.layers.has(k)) return ERR('Invalid input'); doc.setLayer(k, {}, { current: true }); return true; }
+        if (P === 'ACTIVETEXTSTYLE') return v?.vla?.kind === 'TextStyle' && setTextStyle(doc, v.vla.key).ok ? true : ERR('Invalid input');
+        if (P === 'ACTIVEDIMSTYLE') return v?.vla?.kind === 'DimStyle' && setDimStyle(doc, v.vla.key).ok ? true : ERR('Invalid input');
         break;
       case 'Layer': {
         const l = doc.layers.get(hh.key);
@@ -331,7 +338,7 @@ export function vlaCall(H, op, h, args) {
           LINEWEIGHT: () => ({ lineweight: numIn(v) < 0 ? numIn(v) : numIn(v) / 100 }) }[P];
         if (!patch) break;
         if (P === 'FREEZE' && boolIn(v) && doc.current.layer === l.name) return ERR('Invalid layer');
-        if (P === 'NAME' && (l.name === '0' || doc.layers.has(String(v)))) return ERR('Duplicate record name');
+        if (P === 'NAME' && (l.name === '0' || doc.layers.has(String(v)) || ![null, l.name].includes(ownName(doc.layers, v)))) return ERR('Duplicate record name');   // its own name in other capitals is a rename
         doc.setLayer(l.name, patch());
         return true;
       }
@@ -349,7 +356,7 @@ export function vlaCall(H, op, h, args) {
         const e = { ...f.e };
         const p = ptIn(v), n = numIn(v);
         switch (P) {
-          case 'LAYER': if (typeof v !== 'string' || !v) return ERR('Invalid input'); e.layer = v; break;
+          case 'LAYER': if (typeof v !== 'string' || !v) return ERR('Invalid input'); e.layer = ownName(doc.layers, v) ?? v; break;
           case 'COLOR': e.color = n === 256 ? null : n; break;
           case 'LINETYPE': if (/^bylayer$/i.test(String(v))) delete e.lt; else e.lt = String(v); break;
           case 'LINEWEIGHT': if (n === -1) delete e.lw; else e.lw = n < 0 ? n : n / 100; break;
@@ -374,7 +381,7 @@ export function vlaCall(H, op, h, args) {
           case 'ROTATION': if (!Number.isFinite(n) || !('rot' in e || e.type === 'text' || e.type === 'insert')) return ERR('Invalid input'); e.rot = n; break;
           case 'XSCALEFACTOR': if (e.type !== 'insert' || !n) return ERR('Invalid input'); e.sx = n; break;
           case 'YSCALEFACTOR': if (e.type !== 'insert' || !n) return ERR('Invalid input'); e.sy = n; break;
-          case 'NAME': if (e.type !== 'insert' || !doc.blocks.has(String(v))) return ERR('Invalid input'); e.block = String(v); break;
+          case 'NAME': if (e.type !== 'insert' || ownName(doc.blocks, v) === null) return ERR('Invalid input'); e.block = ownName(doc.blocks, v); break;
           case 'CLOSED': if (e.type !== 'poly') return ERR('Invalid input'); e.closed = boolIn(v); break;
           case 'CONSTANTWIDTH': if (e.type !== 'poly') return ERR('Invalid input'); if (n > 0) e.w = n; else delete e.w; break;
           case 'TEXTOVERRIDE': if (e.type !== 'dim') return ERR('Invalid input'); e.text = String(v); delete e.block; break;
@@ -388,7 +395,7 @@ export function vlaCall(H, op, h, args) {
         const name = findBlock(hh.key), b = doc.blocks.get(name);
         if (!b) return ERR('Invalid input');
         const to = String(v);
-        if (!to || findBlock(to)) return ERR('Duplicate record name');
+        if (!to || doc.blocks.has(to) || ![null, name].includes(ownName(doc.blocks, to))) return ERR('Duplicate record name');   // its own name in other capitals is a rename
         doc.change('RENAME', () => {
           doc.defineBlock({ ...b, name: to });
           doc.removeBlock(name);
@@ -412,7 +419,7 @@ export function vlaCall(H, op, h, args) {
       const r = itemOf(hh.kind, a[0]);
       return r === null ? ERR('Not applicable') : r.error ? r : { vla: r };
     }
-    if (hh.kind === 'Layers' && M === 'ADD') { const n = String(a[0] ?? ''); if (!n) return ERR('Invalid input'); if (!doc.layers.has(n)) doc.setLayer(n, {}); return { vla: { kind: 'Layer', key: n } }; }
+    if (hh.kind === 'Layers' && M === 'ADD') { const n = String(a[0] ?? ''); if (!n) return ERR('Invalid input'); const own = ownName(doc.layers, n); if (own === null) doc.setLayer(n, {}); return { vla: { kind: 'Layer', key: own ?? n } }; }
     if (hh.kind === 'Blocks' && M === 'ADD') {
       const p = ptIn(a[0]), n = String(a[1] ?? '');
       if (!p || !n) return ERR('Invalid input');
@@ -451,8 +458,8 @@ export function vlaCall(H, op, h, args) {
           return add({ type: 'poly', pts, closed: false });
         }
         case 'INSERTBLOCK': {
-          const bn = String(a[1] ?? '');
-          if (!p(0) || !doc.blocks.has(bn)) return ERR('Invalid input');
+          const bn = ownName(doc.blocks, a[1] ?? '');
+          if (!p(0) || bn === null) return ERR('Invalid input');
           return add({ type: 'insert', block: bn, x: p(0).x, y: p(0).y, sx: Number.isFinite(n(2)) ? n(2) : 1, sy: Number.isFinite(n(3)) ? n(3) : 1, rot: Number.isFinite(n(5)) ? n(5) : 0 });
         }
         default: break;

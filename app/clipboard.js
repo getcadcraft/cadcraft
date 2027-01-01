@@ -27,7 +27,7 @@
 
 import { txEntity, mTranslate, mScale, mMul, entityBounds, validBounds, emptyBounds, growPt, prims, normAngle, TAU } from './geom.js';
 import { bookOf, makeBookColor } from './book-color.js';   // FX.860
-import { planCopy, applyCopy, unitWord } from './blockcopy.js';
+import { planCopy, applyCopy, unitWord, namesHere } from './blockcopy.js';
 import { groupType } from './dwg/objects-read.js';
 import { cleanBp } from './blockparams.js';
 import { cleanXrec } from './xrec.js';   // s-3210
@@ -524,17 +524,18 @@ export function pasteClip(doc, clip, dx = 0, dy = 0) {
   const r = applyCopy(doc, src, plan, 'keep');
   // layers the top-level objects use (applyCopy adds the ones inside blocks)
   const srcLayers = new Map(clip.layers.map((l) => [l.name, l]));
-  const added = [...r.layers];
+  const added = [...r.layers], here = namesHere(doc.layers, srcLayers), layerAs = new Map();   // a layer of the copy → this drawing's own when it has it in other capitals
   for (const e of clip.entities) {
-    const name = e.layer || '0';
-    if (!doc.layers.has(name)) { doc.addLayer(srcLayers.get(name) || { name }); added.push(name); }
+    const name = e.layer || '0', mine = here(name);
+    if (mine === null) { doc.addLayer(srcLayers.get(name) || { name }); added.push(name); } else if (mine !== name) layerAs.set(name, mine);
   }
   const scale = pasteScale(doc, clip);
   const m = pasteMatrix(dx, dy, scale);
   const moved = scale !== 1 || Math.abs(dx) > 0 || Math.abs(dy) > 0;
   const ids = [];
   for (const e0 of clip.entities) {
-    let e = e0.block && r.renamed.has(e0.block) ? { ...e0, block: r.renamed.get(e0.block) } : { ...e0 };
+    let e = e0.block && r.names.has(e0.block) ? { ...e0, block: r.names.get(e0.block) } : { ...e0 };
+    if (layerAs.has(e.layer)) e.layer = layerAs.get(e.layer);
     // FX.1076: a paste lands on the floor that is current. The copy's own floor tag is dropped, so the floor hook (floors.js stampFloor)
     // puts the new objects on the active floor (the first floor needs no tag), whichever floor they were copied from, and a drawing
     // without floors does not carry a tag that would name one if floors were turned on later.

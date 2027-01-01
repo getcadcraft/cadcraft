@@ -55,7 +55,8 @@ export function cleanNotes(list) {
 }
 
 // ---- the list (every function returns a new list; none changes what it is given) ----
-export const notesOf = (doc) => (Array.isArray(doc?.meta?.reviewNotes) ? doc.meta.reviewNotes : []);
+const NONE = Object.freeze([]);   // one list for every drawing without notes: reviewnotes-ui.js compares it at every frame, and a new [] each time looked like a change
+export const notesOf = (doc) => (Array.isArray(doc?.meta?.reviewNotes) ? doc.meta.reviewNotes : NONE);
 export function addNote(list, { at, space = 'model', on = null, text, by = '', when = Date.now() }) {
   if (list.length >= MAX_NOTES) return { list, note: null };
   const note = cleanNote({ id: newId(), at, space, on, text, by, when, state: 'open', replies: [] });

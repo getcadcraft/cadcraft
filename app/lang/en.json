@@ -4334,6 +4334,7 @@
     "one": "{n} dynamic block was changed in CadCraft and is saved as a plain block.",
     "other": "{n} dynamic blocks were changed in CadCraft and are saved as plain blocks."
   },
+  "dwg.save.dimblock": "Dimensions saved as a block of what they show: {n}. CadCraft can only show these as drawn. It saves one as the dimension it was while it is not turned, scaled, changed or pasted from the clipboard.",
   "dwg.save.assoc.dropped": "Dimensions no longer tied to their objects for other programs: {n} (the dimension or its object changed, or the file was saved in another DWG version).",
   "dwg.save.dyn.version": {
     "one": "{n} dynamic block keeps its parameters only in the version the drawing came in: in {v} it opens as a plain block.",
@@ -5871,7 +5872,7 @@
   "lib.panel.every_library_item_up": "Every library item is up to date.",
   "lib.panel.no_license_given": "No license given",
   "lib.panel.place": "Place",
-  "lib.panel.choose_item_file_item": "Choose an item file (item.json from the Library or another library), or a drawing, model or spreadsheet to make items from.",
+  "lib.panel.choose_item_file_item": "Choose an item file (item.json from the Library or another library), or a drawing, model or spreadsheet to make items from. A folder of files you have already downloaded shows one card for each file.",
   "lib.panel.files_read_here_computer": "Files are read here, on this computer. Nothing is uploaded.",
   "lib.panel.no_items_show": "No items to show.",
   "lib.panel.add_remove_feeds": "Add or remove feeds…",
@@ -6405,6 +6406,35 @@
   "lib.license.team": "Team only",
   "lib.license.none": "No license",
   "lib.panel.files": "Files…",
+  "lib.panel.folder.choose": " Choose a folder…",
+  "lib.panel.folder.title": "Show the drawings, models and item files of a folder and the folders inside it, one card per file. Nothing is uploaded.",
+  "lib.panel.folder.again": "Open the folder {name} again",
+  "lib.panel.folder.notallowed": "The browser did not allow reading the folder {name}.",
+  "lib.panel.folder.unread": "{name} could not be read: {why}",
+  "lib.panel.folder.reading": "Reading {file}…",
+  "lib.panel.folder.search": "Search file name, folder, maker or model",
+  "lib.panel.folder.back": "Back to the folder {name}",
+  "lib.panel.folder.empty": "No drawings, models or item files in {name}.",
+  "lib.panel.folder.count": {
+    "one": "{n} file in {name}.",
+    "other": "{n} files in {name}."
+  },
+  "lib.panel.folder.other": {
+    "one": "{n} other file is of a kind CadCraft does not make items from.",
+    "other": "{n} other files are of kinds CadCraft does not make items from."
+  },
+  "lib.panel.folder.over": {
+    "one": "{n} more is not shown: choose a folder inside this one.",
+    "other": "{n} more are not shown: choose a folder inside this one."
+  },
+  "lib.panel.folder.found": "{n} of {all} files in {name}.",
+  "lib.panel.folder.hidden": "What is on layers that are off or frozen was left out.",
+  "lib.panel.folder.toomany": "{file} draws 50,000 objects or more, too many for a library item. INSERT, File brings in the whole drawing.",
+  "lib.panel.folder.several": {
+    "one": "{n} item",
+    "other": "{n} items"
+  },
+  "lib.panel.folder.more": "Show more ({shown} of {n})",
   "lib.panel.mine": "My objects",
   "lib.panel.mine.signin": "Sign in to the library to keep and use your own objects.",
   "lib.panel.mine.closed": "My objects is not open for this account yet.",

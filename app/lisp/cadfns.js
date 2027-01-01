@@ -239,7 +239,7 @@ export function installCadFns(L) {
     const r = await call(L, 'entmake', lispToPairs(a[0]));
     if (!r || r.error) return null;
     if (r.block !== undefined) return r.block;
-    if (asName && r.e !== undefined) return new Ename(r.e);
+    if (asName && (r.e ?? r.record) !== undefined) return new Ename(r.e ?? r.record);
     return a[0];
   };
   d('ENTMAKE', make(false));

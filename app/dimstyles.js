@@ -53,12 +53,19 @@ export function styleOf(doc, name) {
 
 const usesOf = (doc, name) => {
   let n = 0;
-  for (const e of doc.everyEntity()) if ((e.type === 'dim' || e.type === 'tolerance') && (isStandard(name) ? !e.dimstyle || isStandard(e.dimstyle) : e.dimstyle === name)) n++;
+  for (const e of doc.everyEntity()) if ((e.type === 'dim' || e.dim || e.type === 'tolerance') && (isStandard(name) ? !e.dimstyle || isStandard(e.dimstyle) : e.dimstyle === name)) n++;   // e.dim: drawn from its block (#94)
   return n;
 };
 export function listStyles(doc) {
   const names = [STANDARD, ...[...doc.dimStyles.keys()].filter((n) => !isStandard(n)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))];
   return names.map((name) => ({ name, current: name === currentName(doc), uses: usesOf(doc, name), ann: !!styleOf(doc, name)?.ann }));
+}
+
+/** The current style and its settings live outside the style table: they go into the undo step with the change (inside doc.change; doc.js apply). `other`: another style becomes current. */
+function setLive(doc, dim, style = doc.current.dimstyle ?? null, other = false) {
+  doc.pending.ops.push({ dimCurrent: true, before: { ...doc.current.dim }, after: { ...dim }, names: [doc.current.dimstyle ?? null, style], ...(other ? { other } : {}) });
+  doc.current.dim = { ...dim };
+  doc.current.dimstyle = style;
 }
 
 /** Park Standard's settings in the style table the first time another style is about to become current. */
@@ -75,9 +82,7 @@ export function setCurrent(doc, name) {
   const st = styleOf(doc, n);
   if (!st) return { error: 'missing' };
   if (n !== currentName(doc)) {
-    doc.change('DIMSTYLE', () => parkStandard(doc));
-    doc.current.dim = { ...st };
-    doc.current.dimstyle = n === STANDARD ? null : n;
+    doc.change('DIMSTYLE', () => { parkStandard(doc); setLive(doc, st, n === STANDARD ? null : n, true); });
     doc.touch();   // the file keeps which style is current ($DIMSTYLE, sg-2173)
   }
   return { ok: true, name: n };
@@ -147,8 +152,8 @@ export function modifyStyle(doc, name, patch) {
       updateDim(doc, e, next);
       dims++;
     }
+    if (n === currentName(doc) || (n === STANDARD && isStandard(currentName(doc)))) setLive(doc, after);
   });
-  if (n === currentName(doc) || (n === STANDARD && isStandard(currentName(doc)))) doc.current.dim = { ...after };
   return { ok: true, changed: keys.length, dims, keys };
 }
 
@@ -162,9 +167,9 @@ export function renameStyle(doc, oldName, newName) {
   doc.change('DIMSTYLE', () => {
     doc.setStyle('dimStyles', n, null);
     doc.setStyle('dimStyles', to, st);
-    for (const d of usersOf(doc, n)) updateDim(doc, d, { ...d, dimstyle: to });
+    for (const d of [...doc.everyEntity()]) if (d.dimstyle === n) updateDim(doc, d, { ...d, dimstyle: to });   // leaders and dimensions drawn from their block too (#94)
+    if (currentName(doc) === n) setLive(doc, doc.current.dim, to);
   });
-  if (currentName(doc) === n) doc.current.dimstyle = to;
   return { ok: true, name: to };
 }
 
