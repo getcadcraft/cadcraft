@@ -87,7 +87,9 @@ import { installLayerTools } from './layertools.js';
 import { installLayerMove } from './layermove-cmds.js';   // 0.15 VX.2: LAYMCH, COPYTOLAYER
 import { installProps } from './propcmds.js';
 import { installWorkspaceCommands } from './workspace-cmd.js';
-import { inRoutine, nextAnswers, isPoint, edgesFirst, oldArray } from './routine-answers.js';
+import { inRoutine, nextAnswers, isPoint, edgesFirst, oldArray, isYesNo, asName } from './routine-answers.js';
+import { unitsLine } from './units-line.js';
+import { wcmatch } from './lisp/wild.js';
 import { purgeLine } from './purge-line.js';   // -PURGE with its answers from a routine or a script
 import { installLisp } from './lisp/install.js';
 import { isXrefRoot } from './xref.js';
@@ -3962,6 +3964,7 @@ export function lengthFormatLabel(lunits, prec) {
 }
 
 def('UNITS', ['UN', 'DDUNITS'], async (c) => {
+  if (await unitsLine(c)) return;   // a script or a LISP routine, in -UNITS' order
   const cur = unitsOf(c.doc.meta);
   const curKey = LUNIT_OPTS.find((o) => o[1] === cur.lunits)[0];
   c.print(t('cmd.units.now', { format: lengthFormatLabel(cur.lunits, cur.prec), example: formatLength(150.5, cur) }));
@@ -4542,20 +4545,21 @@ def('ATTIN', [], async (c) => {
 
 def('ATTSYNC', [], async (c) => {
   const names = namedBlocks(c.doc).filter((n) => (c.doc.blocks.get(n).attdefs || []).length || refsOf(c.doc, n).some((r) => r.e.attrs));
-  if (!names.length) { c.print(t('cmd.attsync.none')); return; }
+  if (!names.length && !(c.engine.ahead && nextAnswers(c).length)) { c.print(t('cmd.attsync.none')); return; }   // a routine's answers are read all the same
   const k = await c.keyword(t('cmd.attsync.ask'), { options: [opt('N', 'Name'), opt('S', 'Select'), opt('A', 'All')], default: 'S' });
   const o = kw(k, 'S');
   let list;
   if (o === 'A') list = names;
   else if (o === 'N') {
     const v = String(await c.string(t('cmd.attsync.name')) || '').trim();
-    const n = names.find((x) => x.toLowerCase() === v.toLowerCase());
-    if (!n) { c.print(t('cmd.attsync.unknown', { name: v })); return; }
-    list = [n];
+    list = names.filter((x) => x.toLowerCase() === v.toLowerCase());
+    if (!list.length && c.engine.ahead) list = names.filter((x) => wcmatch(x.toUpperCase(), v.toUpperCase()));   // "*" or "A,B"
+    if (!list.length) { c.print(t('cmd.attsync.unknown', { name: v })); return; }
   } else {
     const e = await attRef(c, t('cmd.attsync.select'));
     if (!e) return;
     list = [e.block];
+    if (c.engine.ahead && isYesNo(nextAnswers(c)[0]) && kw(await c.keyword(t('cmd.attsync.sure', { name: e.block }), { options: [{ key: 'Y', label: t('opt.yes') }, { key: 'N', label: t('opt.no') }], default: 'Y' }), 'Y') === 'N') return;
   }
   let total = 0;
   c.doc.change('ATTSYNC', () => { for (const n of list) { const k2 = syncBlock(c.doc, n); total += k2; if (k2) c.print(t('cmd.attsync.done', { name: n, n: k2 })); } });
@@ -4813,11 +4817,12 @@ def('-PURGE', ['-PU'], purgeBlocks, { noRepeat: true, keepSelection: true, helpK
 // NEWLAYOUT: a new sheet at once (the ribbon button and the + beside the tabs). LAYOUT typed at the command line asks for
 // -LAYOUT's options first, Enter = New, so "LAYOUT Set A1" in a script opens the sheet A1 instead of making a sheet and
 // reading "S" as STRETCH; a bare "LAYOUT" + Enter still makes a new sheet.
-def('NEWLAYOUT', [], async (c) => {
+def('NEWLAYOUT', [], (c) => newSheet(c), { noRepeat: true, helpKey: 'cmd.layout.new_sheet_title_block' });
+async function newSheet(c, named = '') {
   const doc = c.doc;
   let n = doc.layouts.length + 1;
   while (doc.layouts.some((l) => l.name === 'Layout' + n)) n++;
-  const name = 'Layout' + n;
+  const name = named || 'Layout' + n;
   const p = defaultPaper(doc);
   const { paper, entities, layers } = sheetContents(doc, makePaper(p.key), { sheetNo: doc.layouts.length + 1 });
   for (const l of layers) if (!doc.layers.has(l.name)) doc.addLayer(l);
@@ -4828,7 +4833,7 @@ def('NEWLAYOUT', [], async (c) => {
   });
   doc.setSpace(layout);
   c.print(t('cmd.layout.made', { name, paper: p.label }));
-}, { noRepeat: true, helpKey: 'cmd.layout.new_sheet_title_block' });
+}
 
 // ---- -LAYOUT (FX.606): the sheet tabs from the command line, as AutoCAD's -LAYOUT: New, Copy, Delete, Rename, Move, Set, ?
 // (Enter = Set; LAYOUT asks the same with Enter = New.) layout-ops.js does the work.
@@ -4849,11 +4854,25 @@ async function sheetOptions(c, dflt) {
   const k = await c.keyword(t('cmd.layouts.ask'), { options: [opt('C', 'Copy'), opt('D', 'Delete'), opt('N', 'New'), opt('R', 'Rename'), opt('M', 'Move'), opt('S', 'Set'), { key: '?', label: '?' }], default: dflt });   // i18n-ignore (English option labels: opt() shows opt.<word>)
   const o = String(k?.option ?? k ?? '').toUpperCase() || dflt;
   if (o === '?') { c.print(doc.layouts.length ? t('layoutops.list', { list: doc.layouts.map((l) => l.name).join(', ') }) : t('layoutops.none')); return; }
-  if (o === 'N') return lookup('NEWLAYOUT').fn(c);
-  if (!doc.layouts.length) { c.print(t('layoutops.none')); return; }
+  // what a script or a LISP routine gives comes as names, also when there is no such sheet: read them, so that no name is taken for a command
+  const given = () => (c.engine.ahead && asName(c, nextAnswers(c)[0]));
   O = await import('./layout-ops.js');
+  if (o === 'N') {
+    const name = given() ? String(await c.string(t('cmd.layouts.newsheet')) ?? '').trim() : '';
+    if (name && O.nameProblem(doc, null, name)) { c.print(t('props.sheet.badname')); return; }
+    return newSheet(c, name);
+  }
+  if (!doc.layouts.length && !given()) { c.print(t('layoutops.none')); return; }
+  const pattern = o === 'D' && given() && /[*,]/.test(nextAnswers(c)[0]) ? String(await c.string(t('cmd.layouts.which'))).trim().toUpperCase() : null;
+  if (pattern) {   // a routine: "*" or "A*,B*"
+    const gone = doc.layouts.filter((l) => wcmatch(l.name.toUpperCase(), pattern));
+    doc.change('DELETE SHEET', () => { for (const l of gone) O.deleteLayout(doc, l); });
+    c.print(gone.length ? t('props.sheet.deleted', { name: gone.map((l) => l.name).join(', ') }) : t('layoutops.nosuch', { name: pattern }));
+    c.host.applyCorner?.();
+    return;
+  }
   const lay = await named(t('cmd.layouts.which'));
-  if (!lay) return;
+  if (!lay) { if ('CRM'.includes(o) && given()) await c.string(t('cmd.layouts.rename')); return; }
   if (o === 'S') { doc.setSpace(lay); c.host.applyCorner?.(); c.print(t('layoutops.set', { name: lay.name })); return; }
   if (o === 'D') { const r = O.deleteLayout(doc, lay); c.print(r.ok ? t('props.sheet.deleted', { name: lay.name }) : t(r.error)); c.host.applyCorner?.(); return; }
   if (o === 'C') {
@@ -4975,11 +4994,21 @@ export function afterUcs(c) {
   c.print(ucsLabel(c, u));
   if (u?.frame) c.print(t(c.doc.faceDraw ? 'cmd.ucs.face.note3d' : 'cmd.ucs.face.note'));
 }
+/** The option letters a script or a LISP routine may use at UCS, as other programs have them. */
+const UCS_LINE = [['N', 'New'], ['O', 'Origin'], ['M', 'Move'], ['S', 'Save'], ['R', 'Restore'], ['D', 'Delete'], ['E', 'Entity']].map(([key, label]) => ({ key, label, hidden: true }));
 def('UCS', [], async (c) => {
-  if (!c.doc.inModel) { c.print(t('cmd.ucs.sheet')); return; }
+  if (!c.doc.inModel) {
+    c.print(t('cmd.ucs.sheet'));
+    if (c.engine.ahead && /^_?(W|WORLD|P|PREVIOUS)$/i.test(nextAnswers(c)[0])) await c.keyword(t('cmd.ucs.origin'), { options: [{ key: 'W', label: 'World' }, { key: 'P', label: 'Previous' }] });   // a routine goes on: a sheet is always in its own coordinates
+    return;
+  }
   const cur = c.doc.ucs;
-  const r = await c.point(t('cmd.ucs.origin'), { options: [opt('NA', 'NAmed'), opt('OB', 'OBject'), opt('P', 'Previous'), opt('W', 'World'), opt('Z', 'Z'), opt('3', '3point'), opt('F', 'Face')], default: 'World' });
-  const key = r === 'World' ? 'W' : r?.option;
+  const ask = () => c.point(t('cmd.ucs.origin'), { options: [opt('NA', 'NAmed'), opt('OB', 'OBject'), opt('P', 'Previous'), opt('W', 'World'), opt('Z', 'Z'), opt('3', '3point'), opt('F', 'Face'), ...(c.engine.ahead ? UCS_LINE : [])], default: 'World' });
+  let r = await ask(), alone = false;   // alone: an origin, with no question for the X axis
+  while (r?.option === 'N') { alone = true; r = await ask(); }
+  if (r?.option === 'O' || r?.option === 'M') { alone = true; r = await c.point(t('cmd.ucs.p_origin')); }
+  const key = r === 'World' ? 'W' : r?.option === 'E' ? 'OB' : r?.option;
+  if (!key && alone && !(nextAnswers(c)[0] === '' || isPoint(nextAnswers(c)[0]))) { setUcs(c.doc, { x: r.x, y: r.y, ang: cur ? cur.ang : 0 }); return afterUcs(c); }
   if (!key) {   // a new origin, then (Enter keeps the angle) a point on the X axis
     const o = { x: r.x, y: r.y };
     c.preview((p) => [{ type: 'line', x1: o.x, y1: o.y, x2: p.x, y2: p.y }]);
@@ -5019,8 +5048,8 @@ def('UCS', [], async (c) => {
       return afterUcs(c);
     }
   }
-  if (key === 'NA') {
-    const k = await c.keyword(t('cmd.ucs.named'), { options: [opt('R', 'Restore'), opt('S', 'Save'), opt('D', 'Delete'), opt('?', '?')], default: 'Restore' });
+  if (key === 'NA' || UCS_LINE.some((o) => o.key === key)) {
+    const k = key !== 'NA' ? { option: key } : await c.keyword(t('cmd.ucs.named'), { options: [opt('R', 'Restore'), opt('S', 'Save'), opt('D', 'Delete'), opt('?', '?')], default: 'Restore' });
     const kk = k === 'Restore' ? 'R' : k?.option;
     const list = (c.doc.ucsNamed ||= []);
     const find = (name) => findNamed(c.doc, name);
@@ -5028,6 +5057,7 @@ def('UCS', [], async (c) => {
     const name = String(await c.string(t(kk === 'S' ? 'cmd.ucs.save_as' : kk === 'D' ? 'cmd.ucs.delete_which' : 'cmd.ucs.restore_which')) || '').trim();
     if (!name) return;
     if (kk === 'S') {
+      if (find(name) >= 0 && c.engine.ahead && isYesNo(nextAnswers(c)[0]) && kw(await c.keyword(t('cmd.ucs.replace', { name }), { options: [{ key: 'Y', label: t('opt.yes') }, { key: 'N', label: t('opt.no') }], default: 'Y' }), 'Y') === 'N') return;
       const r = saveNamed(c.doc, name, cur);
       if (!r.ok) { c.print(t('cmd.ucs.bad_name')); return; }
       c.print(t('cmd.ucs.saved', { name }));

@@ -10,6 +10,7 @@
  */
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
+import { nextAnswers, isPoint } from './routine-answers.js';
 import { listGroups, groupsOf, makeGroup, ungroup, addToGroup, removeFromGroup, setGroupInfo, nameProblem, unnamedName, findGroup, pickStyle, setPickStyle } from './groups.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
@@ -25,8 +26,43 @@ const listLine = (c) => {
 /** Without group selection for the picks that follow (choosing single members), then as it was. */
 async function plainPicks(fn) { const was = pickStyle(); setPickStyle(0); try { return await fn(); } finally { setPickStyle(was); } }
 
+/** GROUP as scripts and LISP routines answer -GROUP: an option, the group's name, then the rest. A name that will not do is refused, so a routine stops there. */
+const LINE = [['C', 'Create'], ['A', 'Add'], ['R', 'Remove'], ['E', 'Explode'], ['REN', 'REName'], ['S', 'Selectable']].map(([key, label]) => ({ key, label }));
+function wantsLine(c) {
+  const [a, b] = c.engine.ahead ? nextAnswers(c) : [];
+  return typeof a === 'string' && typeof b === 'string' && b !== '' && !isPoint(b) && LINE.some((o) => [o.key, o.label.toUpperCase()].includes(a.replace(/^_/, '').toUpperCase()));
+}
+async function groupLine(c) {
+  const doc = c.doc, k = kw(await c.keyword(t('groups.line.option'), { options: LINE }));
+  const name = async (prompt, problem) => (await c.keyword(prompt, { options: [], accept: (s) => { const bad = problem(s.trim()); if (bad) c.print(t(bad, { name: s })); return bad ? null : { s: s.trim() }; } })).value.s;
+  const fresh = (s) => (s === '*' ? null : nameProblem(doc, s) && 'groups.name.' + nameProblem(doc, s));
+  const members = async (prompt) => [...await plainPicks(() => c.select(t(prompt), { fresh: true }))].filter((id) => { const e = doc.get(id); return e && e.type !== 'viewport' && doc.editable(e); });
+  if (k === 'C') {
+    let g = await name(t('groups.group.name'), fresh);
+    if (g === '*') g = unnamedName(doc);
+    const desc = (await c.string(t('groups.group.desc'))).trim().slice(0, 240), ids = await members('groups.group.select');
+    if (!ids.length) { c.print(t('groups.group.nothing')); return; }
+    doc.change('GROUP', () => makeGroup(doc, g, ids, { desc }));
+    c.print(t('groups.group.made', { name: shown({ name: g }), n: ids.length }));
+    return;
+  }
+  const g = findGroup(doc, await name(t('groups.ask_name'), (s) => (findGroup(doc, s) ? null : 'groups.name.unknown')));
+  if (k === 'E') { doc.change('UNGROUP', () => ungroup(doc, g)); c.print(t('groups.ungroup.done', { n: 1, list: shown({ name: g }) })); return; }
+  if (k === 'REN') { const to = await name(t('groups.edit.newname'), fresh); doc.change('GROUPEDIT', () => setGroupInfo(doc, g, { rename: to })); c.print(t('groups.edit.renamed', { from: shown({ name: g }), to })); return; }
+  if (k === 'S') {
+    const on = kw(await c.keyword(t('groups.edit.selectable'), { options: [opt('Y', 'Yes'), opt('N', 'No')], default: 'Y' }), 'Y') !== 'N';
+    doc.change('GROUPEDIT', () => setGroupInfo(doc, g, { selectable: on }));
+    c.print(t(on ? 'groups.edit.selectable.on' : 'groups.edit.selectable.off', { name: shown({ name: g }) }));
+    return;
+  }
+  const ids = await members(k === 'A' ? 'groups.edit.add' : 'groups.edit.remove');
+  const n = doc.change('GROUPEDIT', () => (k === 'A' ? addToGroup(doc, g, ids) : removeFromGroup(doc, g, ids)));
+  c.print(t(k === 'A' ? 'groups.edit.added' : 'groups.edit.removed', { n }));
+}
+
 def('GROUP', ['G'], async (c) => {
   const doc = c.doc;
+  if (wantsLine(c)) { await groupLine(c); return; }
   const ids = await c.select(t('groups.group.select'));
   const members = [...ids].filter((id) => { const e = doc.get(id); return e && e.type !== 'viewport' && doc.editable(e); });
   if (!members.length) { c.print(t('groups.group.nothing')); return; }

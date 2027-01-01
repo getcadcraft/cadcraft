@@ -10,6 +10,7 @@
  */
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
+import { nextAnswers, isYesNo } from './routine-answers.js';
 import { auditDoc, fixAudit, AUDIT_KINDS } from './audit.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
@@ -23,11 +24,13 @@ const fixedLine = (r) => t('audit.fixed', { n: r.total, removed: r.removed, repa
 
 def('AUDIT', [], async (c) => {
   const doc = c.doc;
+  const ask = async () => String(kw(await c.keyword(t('audit.ask'), { options: [opt('Y', 'Yes'), opt('N', 'No')], default: 'N' }), 'N')).toUpperCase();
+  const given = c.engine.ahead && isYesNo(nextAnswers(c)[0]) ? await ask() : null;   // a script or a routine answers before it knows what there is
   const report = auditDoc(doc);
   if (!report.total) { c.print(t('audit.clean', { n: report.checked })); return; }
   c.print(t('audit.found', { n: report.total, checked: report.checked }));
   for (const l of auditLines(report)) c.print(l);
-  const yes = String(kw(await c.keyword(t('audit.ask'), { options: [opt('Y', 'Yes'), opt('N', 'No')], default: 'N' }), 'N')).toUpperCase();
+  const yes = given ?? await ask();
   if (yes !== 'Y') { c.print(t('audit.kept')); return; }
   const r = fixAudit(doc, { label: 'AUDIT' });
   c.print(fixedLine(r));
