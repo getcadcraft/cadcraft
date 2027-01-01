@@ -49,7 +49,7 @@ Select a polyline and type `PE`. A line, an arc or a spline you pick is first of
 - **Close** / **Open** joins or separates the ends.
 - **Join** adds lines, arcs and polylines whose ends meet the polyline's end. `Fuzz distance` is how far apart ends may be and still join (0 means they must meet).
 - **Width** gives the whole polyline one width (0 removes it).
-- **Fit** replaces the polyline by a smooth curve that passes through its vertices; **Spline** by a cubic B-spline that follows them (it starts and ends at the first and last vertex and stays near the others). Both become a polyline of short segments, and the original corners are kept, so **Decurve** brings them back.
+- **Fit** replaces the polyline by a smooth curve that passes through its vertices; **Spline** by a cubic B-spline that follows them (it starts and ends at the first and last vertex and stays near the others). Both become a polyline of short segments, and the original corners are kept, so **Decurve** brings them back, also after the curve was moved, turned, mirrored or scaled. Once you cut, extend, fillet or offset the curve it is an ordinary polyline and has no corners to go back to. Segments that taper keep their widths in a Fit curve; a Spline curve tapers evenly from the first width to the last.
 - **Ltype gen** says whether a dashed linetype runs on along the whole polyline or starts again at each vertex.
 - **Reverse** changes the order of its vertices. **Multiple** (`M` at the first prompt) edits several polylines with the same options.
 

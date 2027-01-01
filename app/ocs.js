@@ -125,7 +125,8 @@ export function toPlan(e, m, opt = {}) {
       const k = sim ? sim.s : Math.sqrt(Math.abs(det));
       const src = sim ? e.pts : flatPoly(e);
       const w = (v) => (Number.isFinite(v) ? v * k : v);
-      return { ...e, ...(e.w ? { w: w(e.w) } : {}), pts: src.map((p) => ({ ...p, ...P(p.x, p.y), b: sim && det < 0 ? -(p.b || 0) : sim ? p.b || 0 : 0, ...(p.sw !== undefined ? { sw: w(p.sw) } : {}), ...(p.ew !== undefined ? { ew: w(p.ew) } : {}) })) };
+      const moved = (list) => list.map((p) => ({ ...p, ...P(p.x, p.y), b: sim && det < 0 ? -(p.b || 0) : sim ? p.b || 0 : 0, ...(p.sw !== undefined ? { sw: w(p.sw) } : {}), ...(p.ew !== undefined ? { ew: w(p.ew) } : {}) }));
+      return { ...e, ...(e.w ? { w: w(e.w) } : {}), pts: moved(src), ...(e.frame ? { frame: moved(e.frame) } : {}) };   // the corners a fit or spline curve was made from come along
     }
     case 'text': {
       const a = P(e.x, e.y), r = e.rot || 0;
