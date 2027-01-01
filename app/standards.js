@@ -22,7 +22,7 @@ import { STANDARD as LT_STANDARD } from './linetypes.js';
 import { findName as findText, styleOf as textStyleOf, listStyles as textStyles, modifyStyle as modifyText } from './textstyles.js';
 import { findName as findDim, styleOf as dimStyleOf, listStyles as dimStyles, modifyStyle as modifyDim, differences, currentName as currentDim, isStandard } from './dimstyles.js';
 import { auditDoc } from './audit.js';
-import { layerNames, moveLayers } from './layer-rename.js';
+import { layerNames, moveLayers, withLayers } from './layer-rename.js';
 import { cleanRecord } from './standards-file.js';
 
 export const FORMAT = 'cadcraft-standards';
@@ -353,9 +353,15 @@ const FIXES = {
       state.list.push({ name: to, color: w?.color ?? 7, on: true, frozen: false, locked: false, plot: w?.plot ?? true, linetype: w?.linetype || 'Continuous', lineweight: w?.lineweight ?? -3 });
       doc.setLayerState(state);
     }
-    const linked = [...doc.blocks.values()].filter((b) => b.xref);   // a linked drawing is not ours to change
-    const left = linked.reduce((n, b) => n + [...(b.entities || []), ...(b.attdefs || []), ...(b.constr || [])].filter((e) => e.layer === name).length, 0);
-    const changed = moveLayers(doc, layerNames([[name, to || '0']], { merge: true }), { stays: left > 0 || !to });
+    const names = layerNames([[name, to || '0']], { layers: doc.layers, merge: true });
+    const left = [...doc.blocks.values()].filter((b) => b.xref)   // a linked drawing is not ours to change
+      .reduce((n, b) => n + [...(b.entities || []), ...(b.attdefs || []), ...(b.constr || [])].filter((x) => names.has(x.layer)).length, 0);
+    let changed = 0;
+    if (to) { const r = moveLayers(doc, names, { linked: false, rest: !left }); changed = r.objects + r.other; }
+    else for (const map of spaces(doc)) for (const e of [...map.values()]) {   // nothing is on it: only a viewport may still name it
+      const next = e.type === 'viewport' ? withLayers(e, names) : e;
+      if (next !== e) doc.update(e.id, next, map);
+    }
     if (!left) {
       if (!to && Array.isArray(doc.meta.layerGroups) && doc.meta.layerGroups.some((g) => g.layers.includes(name))) doc.setMeta({ layerGroups: doc.meta.layerGroups.map((g) => ({ ...g, layers: g.layers.filter((n) => n !== name) })) });
       state = doc.layerState();

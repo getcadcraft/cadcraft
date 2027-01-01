@@ -114,6 +114,24 @@ const FULL = more(full());
   doc.setLayer('TAGS', { name: 'Labels' });
   same([where(doc).defs, where(doc).placed, where(doc).text, more(doc).laser[0], more(doc).solid], [['Labels', 'Notes'], 'Labels', 'Labels', 'Labels cut', 'Labels'], 'capitals do not count');
 }
+{   // two layers whose names differ in capitals only
+  const two = () => { const doc = new Doc(); doc.change('X', () => { for (const name of ['A', 'a', 'B']) doc.addLayer({ name, color: 1 }); for (const layer of ['A', 'a', 'a']) doc.add({ type: 'point', x: 1, y: 1, layer }); }); return doc; };
+  const on = (doc) => doc.all().map((e) => e.layer);
+  if (two().layers.size === 4) {
+    const m = two(), r = mergeLayers(m, ['A'], 'B'), n = two(); n.setLayer('A', { name: 'C' });
+    same([r.moved, on(m), on(n)], [1, ['B', 'a', 'a'], ['C', 'a', 'a']], 'layers A and a: only what is on A moves');
+  }
+}
+{
+  const doc = drawing(), std = { layers: [], textStyles: [], dimStyles: [], linetypes: [] };
+  doc.change('X', () => { doc.addLayer({ name: 'Old', color: 1 }); doc.setSolids([{ type: '3DSOLID', layer: 'Old', color: 1, acis: '' }]); doc.add({ type: 'viewport', x: 0, y: 0, w: 9, h: 9, layer: '0', frz: ['Old', 'Tags'] }); doc.setMeta({ kindLayers: { text: { layer: 'Old' } } }); });
+  const r = fix(doc, std, { code: 'layer-extra', fix: 'purge', args: { name: 'Old' } });
+  same([r.ok, r.changed, doc.layers.has('Old'), doc.solids[0].layer, doc.all().find((e) => e.type === 'viewport').frz, doc.meta.kindLayers.text.layer], [true, 0, false, 'Old', ['Tags'], 'Old'], 'CHECKSTANDARDS, purge: as before');
+}
+{   // the count a person reads
+  const m = drawing(), r = mergeLayers(m, ['Tags'], 'Doors'), t2 = drawing(), q = translate(t2, [{ from: 'Tags', to: 'Doors' }], []);
+  same([r.moved, q.moved], [0, 0], 'LAYMRG and LAYTRANS count objects, not attribute definitions');
+}
 {   // the state knows a layer of the new name that is gone since
   const doc = drawing(); doc.setLayer('Tags', { on: false }); saveState(doc, 'Off'); deleteLayer(doc, 'Notes'); doc.setLayer('Tags', { name: 'Notes' });
   same(statesOf(doc).find((s) => s.name === 'Off').layers.filter((l) => l.name === 'Notes').map((l) => l.on), [false], 'a state that named a deleted layer like the new name: the renamed layer\'s own counts');

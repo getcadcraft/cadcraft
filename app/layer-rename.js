@@ -3,7 +3,8 @@
  * layer-rename.js — everywhere a drawing names a layer beside the layer table itself, for a layer that is renamed (doc.js setLayer), merged into
  * another (layertools.js, and laytrans.js through it) or moved to the office's layer (standards.js). DOM-free; only moveLayers changes its input.
  *
- *   layerNames(pairs, { merge, stands }) pairs [old name, new name] → the `names` the others take. Capitals do not count. merge: the new name is a layer of
+ *   layerNames(pairs, { layers, merge, stands }) pairs [old name, new name] → the `names` the others take. Capitals do not count, unless the
+ *                                    other spelling is a layer of its own (layers: doc.layers). merge: the new name is a layer of
  *                                    its own already, and what a setting says of that one stays; without it the renamed layer's own counts.
  *                                    stands (LAYTRANS): merged, but the new layer takes the old one's place in a group, and the caller sees to frz and lov
  *   withLayers(entity, names)        the object's own layer, that of each attribute placed on its own (attloc), and a viewport's frozen and
@@ -12,14 +13,15 @@
  *   settingsWithLayers(meta, names)  the layer for each kind of new object, layer groups, saved layer states, each layer's own scale and height,
  *                                    Quick select filters and the Laser panel's settings → a patch for doc.setMeta
  * Each gives back what it got (settingsWithLayers: null) when none of the names is in it.
- *   moveLayers(doc, names, { stays }) all of these in a drawing, inside a change → how many objects are on another layer now. stays: only the
- *                                    objects, not those of a linked drawing and not the settings
+ *   moveLayers(doc, names, { linked, rest }) all of these in a drawing, inside a change → { objects, other }: how many objects, and how many attribute
+ *                                    definitions and construction lines of blocks, are on another layer now. linked: false leaves the blocks
+ *                                    of linked drawings alone; rest: false leaves the kept solids and the settings
  */
-export function layerNames(pairs, { merge = false, stands = false } = {}) {
-  const by = new Map([...pairs].map(([from, to]) => [String(from).toLowerCase(), to])), known = new Map();
+export function layerNames(pairs, { layers = null, merge = false, stands = false } = {}) {
+  const exact = new Map(pairs), by = new Map([...exact].map(([from, to]) => [String(from).toLowerCase(), to])), known = new Map();
   const get = (name) => {
     if (known.has(name)) return known.get(name);
-    const to = typeof name === 'string' ? by.get(name.toLowerCase()) : undefined, r = to === name ? undefined : to;
+    const to = exact.get(name) ?? (typeof name === 'string' && !layers?.has(name) ? by.get(name.toLowerCase()) : undefined), r = to === name ? undefined : to;
     known.set(name, r);
     return r;
   };
@@ -30,10 +32,10 @@ export function layerNames(pairs, { merge = false, stands = false } = {}) {
 function relabel(list, names, of, as) {
   const moves = (x) => names.has(of(x));
   if (!list.some(moves)) return list;
-  const to = (x) => names.get(of(x)) ?? of(x), low = (x) => String(to(x)).toLowerCase(), first = (x) => moves(x) !== names.merge;
-  const have = new Set(list.filter(first).map(low)), out = [];
+  const to = (x) => names.get(of(x)) ?? of(x), first = (x) => moves(x) !== names.merge;
+  const have = new Set(list.filter(first).map(to)), out = [];
   for (const x of list) {
-    if (!first(x)) { if (have.has(low(x))) continue; have.add(low(x)); }
+    if (!first(x)) { if (have.has(to(x))) continue; have.add(to(x)); }
     out.push(moves(x) ? as(x, to(x)) : x);
   }
   return out;
@@ -80,11 +82,11 @@ export function settingsWithLayers(meta, names) {
   const kinds = meta.kindLayers;
   if (kinds && Object.values(kinds).some((k) => names.has(k?.layer))) out.kindLayers = Object.fromEntries(Object.entries(kinds).map(([kind, k]) => [kind, names.has(k?.layer) ? onLayer(k, names.get(k.layer)) : k]));
   if (Array.isArray(meta.layerGroups)) {   // a layer is in one group at most
-    const own = new Set(meta.layerGroups.flatMap((g) => g.layers || []).filter((n) => !names.has(n)).map((n) => String(n).toLowerCase()));
+    const own = new Set(meta.layerGroups.flatMap((g) => g.layers || []).filter((n) => !names.has(n)));
     const place = (n) => {
-      const to = names.get(n), low = to.toLowerCase();
-      if ((names.merge && !names.stands) || own.has(low)) return [];
-      own.add(low);
+      const to = names.get(n);
+      if ((names.merge && !names.stands) || own.has(to)) return [];
+      own.add(to);
       return [to];
     };
     put('layerGroups', each(meta.layerGroups, (g) => (g.layers?.some(names.has) ? { ...g, layers: g.layers.flatMap((n) => (names.has(n) ? place(n) : [n])) } : g)));
@@ -99,24 +101,27 @@ export function settingsWithLayers(meta, names) {
   return Object.keys(out).length ? out : null;
 }
 
-export function moveLayers(doc, names, { stays = false } = {}) {
-  let n = 0;
-  const count = (list = [], next = []) => { if (list !== next) for (let i = 0; i < list.length; i++) if (list[i].layer !== next[i].layer) n++; };
+export function moveLayers(doc, names, { linked = true, rest = true } = {}) {
+  let objects = 0, other = 0;
+  const count = (list = [], next = []) => (list === next ? 0 : list.reduce((n, e, i) => n + (e.layer !== next[i].layer ? 1 : 0), 0));
   for (const map of [doc.model, ...doc.layouts.map((l) => l.entities)]) for (const e of [...map.values()]) {
     const next = withLayers(e, names);
     if (next === e) continue;
-    if (next.layer !== e.layer) n++;
+    if (next.layer !== e.layer) objects++;
     doc.update(e.id, next, map);
   }
   for (const b of [...doc.blocks.values()]) {
-    const next = stays && b.xref ? b : blockWithLayers(b, names);
+    const next = !linked && b.xref ? b : blockWithLayers(b, names);
     if (next === b) continue;
-    for (const k of ['entities', 'attdefs', 'constr']) count(b[k], next[k]);
+    objects += count(b.entities, next.entities);
+    other += count(b.attdefs, next.attdefs) + count(b.constr, next.constr);
     doc.defineBlock(next);
   }
-  const solids = moved(doc.solids, names);
-  if (solids !== doc.solids) doc.setSolids(solids);
-  const settings = stays ? null : settingsWithLayers(doc.meta, names);
-  if (settings) doc.setMeta(settings);
-  return n;
+  if (rest) {
+    const solids = moved(doc.solids, names);
+    if (solids !== doc.solids) doc.setSolids(solids);
+    const settings = settingsWithLayers(doc.meta, names);
+    if (settings) doc.setMeta(settings);
+  }
+  return { objects, other };
 }

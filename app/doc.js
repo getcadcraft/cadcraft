@@ -269,7 +269,7 @@ export class Doc {
       if (current) { l.on = true; l.frozen = false; state.current = l.name; }
       if (rename) {
         if (state.current === name) state.current = rename;
-        moveLayers(this, layerNames([[name, rename]]));
+        moveLayers(this, layerNames([[name, rename]], { layers: this.layers }));
       }
       this.setLayerState(state);
     });

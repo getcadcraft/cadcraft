@@ -95,7 +95,7 @@ export function mergeLayers(doc, from, to, { stands = false } = {}) {
   for (const n of src) if (n === '0') return { error: t('cmd.laymrg.zero') };
   let moved = 0;
   doc.change('LAYMRG', () => {
-    moved = moveLayers(doc, layerNames([...src].map((n) => [n, to]), { merge: true, stands }));
+    moved = moveLayers(doc, layerNames([...src].map((n) => [n, to]), { layers: doc.layers, merge: true, stands })).objects;
     const s = doc.layerState();
     s.list = s.list.filter((l) => !src.has(l.name));
     if (src.has(s.current)) s.current = to;
