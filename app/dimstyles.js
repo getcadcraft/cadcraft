@@ -61,9 +61,9 @@ export function listStyles(doc) {
   return names.map((name) => ({ name, current: name === currentName(doc), uses: usesOf(doc, name), ann: !!styleOf(doc, name)?.ann }));
 }
 
-/** The current style and its settings live outside the style table: they go into the undo step with the change (inside doc.change; doc.js apply). */
-function setLive(doc, dim, style = doc.current.dimstyle ?? null) {
-  doc.pending.ops.push({ dimCurrent: true, before: { ...doc.current.dim }, after: { ...dim }, names: [doc.current.dimstyle ?? null, style] });
+/** The current style and its settings live outside the style table: they go into the undo step with the change (inside doc.change; doc.js apply). `other`: another style becomes current. */
+function setLive(doc, dim, style = doc.current.dimstyle ?? null, other = false) {
+  doc.pending.ops.push({ dimCurrent: true, before: { ...doc.current.dim }, after: { ...dim }, names: [doc.current.dimstyle ?? null, style], ...(other ? { other } : {}) });
   doc.current.dim = { ...dim };
   doc.current.dimstyle = style;
 }
@@ -82,7 +82,7 @@ export function setCurrent(doc, name) {
   const st = styleOf(doc, n);
   if (!st) return { error: 'missing' };
   if (n !== currentName(doc)) {
-    doc.change('DIMSTYLE', () => { parkStandard(doc); setLive(doc, st, n === STANDARD ? null : n); });
+    doc.change('DIMSTYLE', () => { parkStandard(doc); setLive(doc, st, n === STANDARD ? null : n, true); });
     doc.touch();   // the file keeps which style is current ($DIMSTYLE, sg-2173)
   }
   return { ok: true, name: n };

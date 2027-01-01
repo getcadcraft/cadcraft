@@ -516,9 +516,9 @@ export class Doc {
     else if (op.units) this.meta.units = v;   // model3d.js setUnits: the units and the 3D model's scale, one step
     else if (op.meta) Object.assign(this.meta, v);   // setMeta: the length format (units.js)
     else if (op.dimCurrent) {                         // dimstyles.js setLive: which dimension style is current, and its settings
-      const from = forward ? op.before : op.after, same = op.names[0] === op.names[1], dim = same ? { ...this.current.dim } : { ...v };
-      // the same style: only what this step changed, so a setting typed since (DIMSCALE) stays
-      if (same) for (const k of new Set([...Object.keys(from), ...Object.keys(v)])) if (from[k] !== v[k]) { if (v[k] === undefined) delete dim[k]; else dim[k] = v[k]; }
+      const from = forward ? op.before : op.after, dim = op.other ? { ...v } : { ...this.current.dim };
+      // not another style: only what this step changed, so a setting typed since (DIMSCALE) stays
+      if (!op.other) for (const k of new Set([...Object.keys(from), ...Object.keys(v)])) if (from[k] !== v[k]) { if (v[k] === undefined) delete dim[k]; else dim[k] = v[k]; }
       this.current.dim = dim; this.current.dimstyle = op.names[forward ? 1 : 0];
     }
     else if (op.views) this.views = v;               // setViews: named views

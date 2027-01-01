@@ -16,6 +16,7 @@ const load = (f) => import(pathToFileURL(path.join(APP, f)).href);
 (await load('i18n.js')).init({ strings: JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8')) });
 const { Doc } = await load('doc.js');
 const Dim = await load('dimstyles.js');
+const { bringIn } = await load('drawing-content.js');
 
 let passed = 0, failed = 0;
 const same = (got, want, what) => { const g = JSON.stringify(got), w = JSON.stringify(want); if (g === w) passed++; else { failed++; console.log(`  FAIL ${what}\n       wanted: ${w}\n       got:    ${g}`); } };
@@ -50,8 +51,17 @@ for (const name of ['Standard', 'Bau']) {   // a change to the current style
 {
   const doc = start(); Dim.saveStyle(doc, 'Bau', { ...doc.current.dim, asz: 2 }, { makeCurrent: true });
   Dim.renameStyle(doc, 'Bau', 'Plan'); same(Dim.currentName(doc), 'Plan', 'the current style is renamed');
-  doc.undo(); same([Dim.currentName(doc), Dim.findName(doc, 'Plan')], ['Bau', null], 'Undo: the current style has its old name, the one the table has');
+  doc.current.dim = { ...doc.current.dim, scale: 50 };
+  doc.undo(); same([Dim.currentName(doc), Dim.findName(doc, 'Plan'), doc.current.dim.scale], ['Bau', null, 50], 'Undo: the current style has its old name, the one the table has, and DIMSCALE typed since stays');
   const steps = doc.undoStack.length; Dim.setCurrent(doc, 'bau'); same(doc.undoStack.length, steps, 'the style that is current already: no undo step');
+}
+{   // another drawing's style of the same name takes the place of the current one
+  const doc = start(); Dim.saveStyle(doc, 'Bau', { ...doc.current.dim }, { makeCurrent: true });
+  bringIn(doc, { entities: [], layers: [], blocks: [], linetypes: [], textStyles: [], meta: {}, dimStyles: [['Bau', { ...doc.current.dim, asz: 30 }]] }, { dimStyles: ['Bau'] }, { replace: true });
+  same([Dim.currentName(doc), doc.current.dim.asz], ['Bau', 30], 'replaced by another drawing\'s: new dimensions use it');
+  doc.current.dim = { ...doc.current.dim, scale: 50 };
+  doc.undo(); same([doc.current.dim.asz, doc.dimStyles.get('Bau').asz, doc.current.dim.scale], [9, 9, 50], 'Undo: the old one is back, and DIMSCALE typed since stays');
+  doc.redo(); same([doc.current.dim.asz, doc.dimStyles.get('Bau').asz], [30, 30], 'Redo');
 }
 
 console.log(`${passed} passed, ${failed} failed`);
