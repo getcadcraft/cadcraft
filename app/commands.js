@@ -136,6 +136,13 @@ export function pointWord(text) {
   return /^_?(tk|track|tracking)$/.test(w) ? 'tk' : null;
 }
 
+/** A point of an object that was named, not clicked. */
+function placeOf(e) {
+  if (e.type === 'arc') return { x: e.cx + e.r * Math.cos(e.a0), y: e.cy + e.r * Math.sin(e.a0) };
+  const [x, y] = [[e.x1, e.y1], [e.cx + (e.r || 0), e.cy], [e.pts?.[0]?.x, e.pts?.[0]?.y], [e.x, e.y]].find(([v]) => Number.isFinite(v)) || [0, 0];
+  return { x, y };
+}
+
 export class Cancel extends Error { constructor() { super('Cancel'); } }
 const VIEW_CMDS = new Set(['ZOOM', 'PAN']);   // s-3283: these run inside a waiting command
 const TRANSPARENT = new Set(['ZOOM', 'PAN', 'OSNAP', 'SETVAR', 'HELP', 'REGEN', 'OSOPTIONS', 'DYNPIFORMAT', 'DYNPICOORDS']);   // s-3287: what 'NAME may run (and any setting's name)
@@ -295,14 +302,23 @@ export class Engine {
       case 'entity': {   // s-3253: a typed point picks what a click there would (never a bare number: that is no point here)
         const p = /[,<]/.test(typed) ? this.parsePoint(typed) : null;
         if (p) return void this.click(p, p);
+        // L, LAST: the newest object, as at "Select objects"; a prompt whose own options start with L keeps them
+        if (/^_?l(ast)?$/i.test(typed) && (typed[0] === '_' || !(w.opts.options || []).some((o) => !o.hidden && /^l/i.test(o.label || o.key)))) {
+          const e = this.doc.get([...this.doc.entities.keys()].pop());
+          if (e) return this.resolve({ id: e.id, point: placeOf(e), named: true });
+        }
         break;
       }
       case 'select': {
-        const u = typed.toUpperCase();
+        const u = typed.toUpperCase().replace(/^_(?=(ALL|L|LAST)$)/, '');   // _ALL, _L: as scripts and LISP routines write them
         // s-3253: "#1,0", "@2<30", "1.5,0" pick there; a script's "1,0" too. "12,15" typed by a person stays two handles (MW.1216)
         if (/[,<]/.test(typed) && (src.script || /[#@<.]/.test(typed))) {
           const p = this.parsePoint(typed);
           if (p) { if (!this.click(p, p)) this.host.print(t('cmd.nothing_found_there')); return; }
+        }
+        if (w.opts.remove && /^(ALL|L|LAST)$/.test(u)) {   // Remove mode takes them out
+          const gone = (u === 'ALL' ? [...w.set] : [[...this.doc.entities.keys()].pop()]).filter((id) => w.set.delete(id));
+          this.host.setSelection(w.set); this.host.print(t('sel.removed', { n: gone.length })); return;
         }
         if (u === 'ALL') { for (const e of this.doc.all()) if (this.doc.editable(e)) w.set.add(e.id); this.host.setSelection(w.set); this.host.print(w.set.size + (w.opts.solids?.all() || 0) + ' found'); return; }   // solids: MASSPROP and LIST (solid-props.js)
         if (u === 'L' || u === 'LAST') { const ids = [...this.doc.entities.keys()]; const id = ids[ids.length - 1]; if (id) { w.set.add(id); this.host.setSelection(w.set); this.host.print('1 found'); } return; }
