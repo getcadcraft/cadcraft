@@ -80,14 +80,14 @@ for (const [typed, want] of [['1', 1], ['red', 1], ['_Green', 3], ['ByBlock', 0]
 // scripts
 const script = async (text, h = start()) => { h.r = await runInput(h.eng, h.doc, h.host, text, { capture: () => () => {} }); await wait(3); return [h.r.waiting, h.doc.all().length, h]; };
 for (const [text, test] of [['OSNAP END\nLINE 0,0 5,5 \n', (h) => h.snaps.kinds.join() === 'end' && !h.host.menus], ['-OSNAP NONE LINE 0,0 5,5 \n', (h) => !h.snaps.on], ['COLOR 1 LINE 0,0 5,5 \n', (h) => h.doc.all()[0].color === 1], ['-COLOR T 255,0,0\nLINE 0,0 5,5 \n', (h) => h.doc.all()[0].color === '#ff0000'],
-  ['OSNAP\nLINE 0,0 5,5 \n', (h) => h.host.menus === 1], ['ORTHO ON SNAP 2 LINE 0,0 5,5 \n', (h) => h.on.ortho && h.on.gsnap]]) { const [waits, n, h] = await script(text); same([waits, n, test(h)], [null, 1, true], 'script: ' + text.trim().replace(/\n/g, ' | ')); }
+  ['OSNAP\nLINE 0,0 5,5 \n', (h) => h.host.menus === 1], ['OSNAP\nINSERT\n\nLINE 0,0 5,5 \n', (h) => h.host.menus === 1], ['ORTHO ON SNAP 2 LINE 0,0 5,5 \n', (h) => h.on.ortho && h.on.gsnap]]) { const [waits, n, h] = await script(text); same([waits, n, test(h)], [null, 1, true], 'script: ' + text.trim().replace(/\n/g, ' | ')); }
 
 // the spacing Grid snap goes by (view.js): also while the grid is hidden, and automatic on a sheet
 {
-  const step = Object.getOwnPropertyDescriptor(View.prototype, 'gridStep').get, ownGrid = View.prototype.ownGrid;
-  const at = (doc, zoom) => step.call({ doc, zoom, ownGrid, spaceLayout: null });
+  const step = Object.getOwnPropertyDescriptor(View.prototype, 'gridStep').get;
+  const at = (doc, zoom) => step.call({ doc, zoom });
   const h = await run('SNAP', ['7']);
-  same([at(h.doc, 1), at(h.doc, 0.01), at(new Doc(), 1), at(new Doc(), 2), at({ inModel: false, meta: h.doc.meta }, 1)], [7, 7, 20, 10, 20], 'its own spacing, or the automatic one for this zoom');
+  same([at(h.doc, 1), at(h.doc, 0.01), at(new Doc(), 1), at(new Doc(), 2), at({ inModel: false, meta: h.doc.meta }, 3)], [7, 7, 20, 10, 7], 'its own spacing, or the automatic one for this zoom');
 }
 
 console.log(`${passed} passed, ${failed} failed`);

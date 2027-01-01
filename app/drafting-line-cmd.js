@@ -67,14 +67,14 @@ def('SNAP', [], async (c) => {
     if (a?.option) { set(a.option === 'ON'); return; }
     const patch = typeof a === 'number' ? gridPatch(doc.meta, { step: a }) : null;
     if (!patch) { c.print(t('draftline.snap.bad')); continue; }
-    if (!g.set || g.step !== a) { doc.change('SNAP', () => doc.setMeta(patch)); c.print(t(doc.inModel ? 'draftline.snap.grid' : 'draftline.snap.sheet', { step: len(a) })); }
+    if (!g.set || g.step !== a) { doc.change('SNAP', () => doc.setMeta(patch)); c.print(t('draftline.snap.grid', { step: len(a) })); }
     set(true);
     return;
   }
 }, { noRepeat: true, keepSelection: true, help: () => t('draftline.snap.help') });
 
 /** Is the next answer of the routine or script that runs this one for -OSNAP? (engine.ahead: purge-line.js) */
-const snapsAhead = (e) => { const a = e.ahead?.()[0]; return typeof a === 'string' && a.trim() !== '' && !osnapModes(a).bad; };
+const snapsAhead = (e) => { const a = e.ahead?.()[0]; return typeof a === 'string' && a.trim() !== '' && !/^insert$/i.test(a.trim()) && !osnapModes(a).bad; };   // INSERT on the next line of a script is the command
 
 async function osnapLine(c) {
   const cad = cadOf(c.engine), now = int(cad.getvar('OSMODE'));
