@@ -29,6 +29,7 @@ import { detachXref, bindXref, xrefs, isXrefRoot } from './xref.js';
 import { blockNameFromFile } from './blockcopy.js';
 import { loadAsking, nestedLines, keptPath, setKind, xrefTree, flatTree } from './xref-nested.js';   // MW.242
 import { layerForNew } from './kind-layers.js';   // MW.71
+import { layerNames, moveLayers } from './layer-rename.js';
 import { installFlatView } from './flatview.js';
 import { clipPoly, clipEntities } from './xclip.js';
 import { installLayerWalk } from './laywalk.js';
@@ -88,14 +89,14 @@ export function unisolate(doc) {
  * Move every object on the `from` layers to `to` (model, sheets, blocks) and remove those layers: one undo step (C25).
  * → { moved, layers } | { error }
  */
-export function mergeLayers(doc, from, to) {
+export function mergeLayers(doc, from, to, { stands = false } = {}) {
   const src = new Set(from.filter((n) => n !== to));
   if (!src.size) return { error: t('cmd.laymrg.same') };
   if (!doc.layers.has(to)) return { error: t('cmd.layer.none', { layer: to }) };
   for (const n of src) if (n === '0') return { error: t('cmd.laymrg.zero') };
   let moved = 0;
   doc.change('LAYMRG', () => {
-    forEachObject(doc, (e, put) => { if (src.has(e.layer)) { put({ ...e, layer: to }); moved++; } });
+    moved = moveLayers(doc, layerNames([...src].map((n) => [n, to]), { layers: doc.layers, merge: true, stands })).objects;
     const s = doc.layerState();
     s.list = s.list.filter((l) => !src.has(l.name));
     if (src.has(s.current)) s.current = to;

@@ -34,6 +34,7 @@ import { cleanUcs, ucsData, UCS_NAME_RE } from './ucs.js';
 import { t } from './i18n.js';
 import { cleanPlotStyles } from './plotstyle.js';
 import { bookOf } from './book-color.js';   // FX.860: color book names
+import { layerNames, moveLayers } from './layer-rename.js';
 import { cleanGeo } from './geodwg.js';   // 0.6 GEO-DWG
 import { cleanAddons } from './addons-file.js';   // 0.8 AL.6
 import { cleanAddonData } from './addondata-file.js';   // VX.8
@@ -288,14 +289,8 @@ export class Doc {
       if (current) { l.on = true; l.frozen = false; state.current = l.name; }
       if (rename) {
         if (state.current === name) state.current = rename;
-        for (const map of [this.model, ...this.layouts.map((x) => x.entities)]) for (const e of [...map.values()]) {
-          const frz = Array.isArray(e.frz) && e.frz.includes(name) ? e.frz.map((n) => (n === name ? rename : n)) : null;   // frozen in a viewport (VP.1)
-          const lov = e.lov && Object.prototype.hasOwnProperty.call(e.lov, name) ? Object.fromEntries(Object.entries(e.lov).map(([n, v]) => [n === name ? rename : n, v])) : null;   // its overrides there (MW.198)
-          if (e.layer === name || frz || lov) this.update(e.id, { ...e, ...(e.layer === name ? { layer: rename } : {}), ...(frz ? { frz } : {}), ...(lov ? { lov } : {}) }, map);
-        }
-        for (const b of [...this.blocks.values()]) if (b.entities.some((e) => e.layer === name)) this.defineBlock({ ...b, entities: b.entities.map((e) => (e.layer === name ? { ...e, layer: rename } : e)) });
+        moveLayers(this, layerNames([[name, rename]], { layers: this.layers }));
       }
-      if (rename && Array.isArray(this.meta.layerGroups)) this.setMeta({ layerGroups: this.meta.layerGroups.map((g) => ({ ...g, layers: g.layers.map((n) => (n === name ? rename : n)) })) });   // layergroups.js
       this.setLayerState(state);
     });
     this.emitLayers();
