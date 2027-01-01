@@ -67,6 +67,12 @@ r = await run(VLA + '(vla-put-name (vla-item ls "Walls") "DOORS")');
 same([r.error !== '', r.layers], [true, LAYERS], 'a layer cannot take the name of another one in other capitals');
 r = await run(VLA + LINE('Walls') + ' (vla-put-name (vla-item ls "Walls") "WALLS")');
 same([r.error, r.layers, r.objects], ['', ['0 7', 'WALLS 1', 'Doors 2'], [['line', 'WALLS']]], 'but its own name can be written in capitals');
+r = await run(VLA + '(entmake (list (cons 0 "INSERT") (cons 2 "Chair") (list 10 0.0 0.0 0.0))) (vla-put-name (vla-item (vla-get-blocks d) "Chair") "CHAIR")');
+same([r.error, r.blocks, r.objects], ['', ['CHAIR'], [['insert', '0', 'CHAIR']]], 'and so can the name of a block');
+r = await run(VLA + '(vla-add (vla-get-blocks d) (vlax-3d-point 0 0 0) "Desk") (vla-put-name (vla-item (vla-get-blocks d) "Desk") "CHAIR")');
+same([r.error !== '', r.blocks.sort()], [true, ['Chair', 'Desk']], 'which cannot take the name of another block either');
+r = await run('(command "_.-LAYER" "_M" "Straße" "" "_S" "0" "") ' + LINE('STRASSE'));
+same(r.objects, [["line", 'STRASSE']], 'ß and SS are different letters');
 
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

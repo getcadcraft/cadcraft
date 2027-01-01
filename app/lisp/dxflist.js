@@ -153,8 +153,8 @@ const pt2 = (pairs, code, d = null) => { const v = get(pairs, code); return Arra
 export function ownName(map, name) {
   const n = String(name);
   if (map.has(n)) return n;
-  const u = n.toUpperCase();
-  for (const k of map.keys()) if (k.toUpperCase() === u) return k;
+  const u = n.toLowerCase();   // not upper case: that makes `Straße` and `STRASSE` one name
+  for (const k of map.keys()) if (k.toLowerCase() === u) return k;
   return null;
 }
 

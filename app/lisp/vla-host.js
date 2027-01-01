@@ -388,7 +388,7 @@ export function vlaCall(H, op, h, args) {
         const name = findBlock(hh.key), b = doc.blocks.get(name);
         if (!b) return ERR('Invalid input');
         const to = String(v);
-        if (!to || findBlock(to)) return ERR('Duplicate record name');
+        if (!to || doc.blocks.has(to) || ![null, name].includes(ownName(doc.blocks, to))) return ERR('Duplicate record name');   // its own name in other capitals is a rename
         doc.change('RENAME', () => {
           doc.defineBlock({ ...b, name: to });
           doc.removeBlock(name);
