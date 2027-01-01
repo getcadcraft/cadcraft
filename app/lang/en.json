@@ -5483,6 +5483,7 @@
   "cmd.erase.remove_objects": "Remove objects",
   "cmd.move.move_objects_base_point": "Move objects by a base point and a second point",
   "cmd.copy.copy_objects_many_times": "Copy objects, as many times as you click",
+  "cmd.copy.mode": "Make one copy or several?",
   "cmd.copy.nothing_there_can_copied": "Nothing there can be copied (a viewport stays on its sheet).",
   "cmd.copy.nothing_selected": "Nothing selected.",
   "cmd.copy.block_definition": "block definition",

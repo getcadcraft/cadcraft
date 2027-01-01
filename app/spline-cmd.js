@@ -15,6 +15,7 @@ import { colorFields } from './book-color.js';   // FX.860: a new object made fr
 import { commandRegistry } from './commands.js';
 import { joinEntities, distToEntity, normAngle } from './geom.js';
 import * as S from './spline.js';
+import { inRoutine, nextAnswers } from './routine-answers.js';
 import { splineToArcs, segsToPts, defaultTol } from './splarcs.js';   // ORS2.4: a spline as a polyline of arcs
 
 const def = commandRegistry.add, opt = commandRegistry.option;
@@ -345,9 +346,11 @@ def('PEDIT', ['PE'], async (c) => {
     else if (k === 'L') apply('PEDIT', (e) => ({ ...e, lgen: e.lgen === false ? true : false }));
     else if (k === 'R') apply('PEDIT', (e) => reversePoly(e));
     else if (k === 'J') {
-      const fuzz = await c.distance(t('cmd.pedit.fuzz'), { default: c.engine.peditFuzz ?? 0 });
+      // a LISP routine gives a fuzz distance only after Multiple, and then no more objects: the ones it chose are joined
+      const routine = inRoutine(c, 'PEDIT'), next = nextAnswers(c)[0];
+      const fuzz = routine && !multi && typeof next !== 'number' && !(typeof next === 'string' && /^\s*\.?\d/.test(next)) ? 0 : await c.distance(t('cmd.pedit.fuzz'), { default: c.engine.peditFuzz ?? 0 });
       c.host.setSelection(new Set());   // the selection prompt would take the polyline itself as the answer
-      const more = await c.select(t('cmd.pedit.join.select'));
+      const more = routine && multi && list.length > 1 ? idsOf() : await c.select(t('cmd.pedit.join.select'));
       const target = live()[0];
       const others = [...more].map((id) => c.doc.get(id)).filter((e) => e && e.id !== target.id && ['line', 'arc', 'poly'].includes(e.type) && c.doc.editable(e));
       if (!others.length) { c.print(t('cmd.pedit.join.none')); continue; }

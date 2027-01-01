@@ -20,6 +20,7 @@ import { propsXdata } from '../dwg-props.js';
 import { toPairs, fromPairs, matchFilter, dxfType, layerPairs, blockPairs, ltypePairs, viewPairs, namePairs, ownName, I } from './dxflist.js';
 import { lassoHits } from '../lasso.js';
 import { matchOption } from '../optionkeys.js';
+import { isPoint } from '../routine-answers.js';
 import { findName as findStyle } from '../textstyles.js';
 import { entityBounds, textLayout, snapPoints, SNAP_KINDS, distToEntity, geometricCentre } from '../geom.js';
 import { t } from '../i18n.js';
@@ -343,7 +344,7 @@ export class CadHost {
         continue;
       }
       // an object snap override ("_non", "_end" …) before a point: the points a routine passes are exact already
-      if (typeof a === 'string' && wait && wait.kind === 'point' && OSNAP_OVERRIDE.test(a)) continue;
+      if (typeof a === 'string' && wait && OSNAP_OVERRIDE.test(a) && (wait.kind === 'point' || (['entity', 'select'].includes(wait.kind) && isPoint(args[i + 1])))) continue;
       const n = this.nested, top = this.lastStep();
       this.feed(wait, a);
       await this.settle(wait);
@@ -429,7 +430,7 @@ export class CadHost {
     }
     const pickIds = (ids) => {
       if (w.kind === 'select') { for (const id of ids) if (this.doc.get(id)) w.set.add(id); this.ui.setSelection(w.set); this.print(ids.length + ' found'); return; }
-      if (w.kind === 'entity' && ids.length) { const e = this.doc.get(ids[0]); if (e) E.resolve({ id: e.id, point: anyPoint(e) }); }
+      if (w.kind === 'entity' && ids.length) { const e = this.doc.get(ids[0]); if (e) E.resolve({ id: e.id, point: anyPoint(e), named: true }); }   // named: no point was given (BREAK)
     };
     if (a && a.e !== undefined) { pickIds([a.e]); return; }
     if (a && Array.isArray(a.ids)) { pickIds(a.ids); return; }
