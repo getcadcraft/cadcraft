@@ -2558,7 +2558,7 @@ function arrayCopies(src, a, limit = 20000) {
 }
 
 /** s-3259: -ARRAY, AutoCAD's prompts in AutoCAD's order, so a script's answers land: R rows columns row-spacing column-spacing; P center items angle rotate. */
-async function arrayLine(c, chosen = null) {
+async function arrayLine(c, engine, chosen = null) {
   const ids = chosen || await c.select();
   if (!ids.size) return;
   const src = [...ids].map((id) => c.doc.get(id)).filter((e) => e && e.type !== 'viewport');
@@ -2589,7 +2589,7 @@ async function arrayLine(c, chosen = null) {
 async function arrayCmd(c, kind) {
   const ids = await c.select();
   if (!ids.size) return;
-  if (!kind && inRoutine(c, 'ARRAY') && oldArray(nextAnswers(c))) return arrayLine(c, ids);   // a LISP routine in the older order
+  if (!kind && inRoutine(c, 'ARRAY') && oldArray(nextAnswers(c))) return lookup('-ARRAY').fn(c, c.engine, ids);   // a LISP routine in the older order (by name: the Option letters list keeps the two commands apart)
   const src = [...ids].map((id) => c.doc.get(id)).filter((e) => e && e.type !== 'viewport');
   if (!kind) {
     // 0.10.1 FIX-0101-ARRAY-P: only two types are offered here (no PAth), so a lone P is POlar too; hidden, the prompt stays "POlar"
