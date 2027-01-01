@@ -65,7 +65,7 @@ export function mlineCopyHook(doc, ops) {
   for (const op of ops) {
     if (!op.map) continue;
     if (op.before) { if (op.before.xd?.[APP]) for (const m of marksOf(op.before)) altered.add(m.id); continue; }
-    if (!op.after?.xd?.[APP] || op.map.get(op.id) !== op.after) continue;
+    if (!op.after?.xd?.[APP] || op.map.get(op.id) !== op.after || doc.pending?.restored?.has(op.id)) continue;
     let by = added.get(op.map);
     if (!by) added.set(op.map, (by = new Map()));
     for (const m of marksOf(op.after)) { if (!by.has(m.id)) by.set(m.id, []); by.get(m.id).push(op.after); }

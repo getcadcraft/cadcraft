@@ -6,7 +6,7 @@
  *   BASE     the drawing's base point: the point that goes to the insertion point when this drawing is put into another one (INSBASE)
  *   REVERSE  turn lines, polylines and splines round: their first point becomes the last. A linetype with text reads the other way
  *
- * The commands that erase leave what they took in `doc.erased` ({ map, list }), for this session only. DOM-free.
+ * The commands that erase leave what they took in `doc.erased` ({ map, gone: the removals }), for this session only. DOM-free.
  */
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
@@ -22,15 +22,17 @@ def('OOPS', [], async (c) => {
   const doc = c.doc, last = doc.erased;
   if (!last) { c.print(t('oops.none')); return; }
   if (last.map !== doc.space) { c.print(t('oops.elsewhere')); return; }
-  const gone = last.list.filter((e) => !doc.get(e.id));
-  if (!gone.length) { c.print(t('oops.here')); return; }
-  const live = !!doc.liveHook;   // in a live session they come as new objects, as anything drawn there
-  doc.change('OOPS', () => { for (const e of gone) if (live) doc.add(e); else doc.restore(e); });
-  doc.erased = null;
+  const away = last.gone.filter((op) => !doc.get(last.now?.get(op.id) ?? op.id)), gone = away.filter(({ before: e }) => e.type !== 'insert' || doc.blocks.has(e.block));
+  if (away.length > gone.length) c.print(t('oops.noblock', { n: away.length - gone.length }));
+  if (!gone.length) { if (!away.length) c.print(t('oops.here')); return; }
+  let back = [];
+  doc.change('OOPS', () => { back = doc.restoreAll(gone); });
+  last.now = new Map([...(last.now || []), ...back]);   // in a live session they have new ids
   c.print(t('oops.done', { n: gone.length }));
 }, { noRepeat: true, keepSelection: true, help: () => t('oops.help') });
 
 def('BASE', [], async (c) => {
+  if (!c.doc.inModel) { c.print(t('base.sheet')); if (c.engine.ahead?.().length) await c.point(t('base.ask'), { none: true }); return; }   // a routine's point is read all the same
   const now = c.doc.meta.insbase || { x: 0, y: 0 }, u = unitsOf(c.doc.meta);
   const p = await c.point(t('base.ask') + ' <' + [now.x, now.y].map((v) => formatLength(v, u.lunits, u.luprec)).join(',') + '>', { none: true });
   if (!p || (p.x === now.x && p.y === now.y)) return;

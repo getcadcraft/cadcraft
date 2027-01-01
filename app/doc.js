@@ -383,18 +383,36 @@ export class Doc {
     map.delete(id);
     this.pending.ops.push(op);
   }
-  /** Put back an object that was removed, as it was and under its own id (OOPS). Inside a change. → it, or null when that id is there. */
-  restore(e, map = this.space) {
+  /**
+   * OOPS: put objects that an earlier step removed back, as they were and where they were in the draw order. Inside a change. `gone` = that
+   * step's removals of one space. Under their own ids; in a live session as new objects, as anything drawn there. `pending.restored` has
+   * their ids: for the change hooks that deal with copies, these are none. → [[id it had, id it has], …]
+   */
+  restoreAll(gone, map = this.space) {
     this.mustBeInChange();
-    if (map.has(e.id)) return null;
-    if (!this.layers.has(e.layer)) ensureLayer(this, e.layer);
-    map.set(e.id, e);
-    this.pending.ops.push({ map, id: e.id, before: null, after: e });
-    return e;
+    const back = [], restored = (this.pending.restored ??= new Set());
+    for (const op of gone) {
+      const e = op.before;
+      if (map.has(op.id)) continue;
+      let id = op.id;
+      if (this.liveHook) id = this.add(e, map).id;
+      else {
+        if (!this.layers.has(e.layer)) ensureLayer(this, e.layer);
+        map.set(id, e);
+        this.pending.ops.push({ map, id, before: null, after: e });
+      }
+      restored.add(id);
+      back.push({ was: op.id, map, id, prev: op.prev ?? null, pos: op.pos ?? 0, sid: op.sid });
+    }
+    const from = [...map.keys()];
+    this.placeRestored(back);
+    const to = [...map.keys()];
+    if (to.some((id, i) => id !== from[i])) { Doc.applyOrder(map, from); this.reorder(to, map); }   // as an op of its own, so Redo has it too
+    return back.map((b) => [b.was, b.id]);
   }
   /** ORS.4: before a removal, keep the space's draw order once for this change (one array, not one per object). */
   noteRemoval(op) {
-    if (op.map.size < 2) return;
+    if (op.map.size < 2 && !this.pending.snaps?.has(op.map)) return;
     const snaps = this.pending.snaps ||= new Map();
     let s = snaps.get(op.map);
     if (!s) { s = { keys: [...op.map.keys()], ops: [] }; snaps.set(op.map, s); }

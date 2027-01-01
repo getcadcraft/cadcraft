@@ -170,7 +170,7 @@ export function outermostMasks(doc, ids, map = doc.entities) {
 export function clipCopyHook(doc, ops) {
   const added = new Map();   // map → mask id → [entity]
   for (const op of ops) {
-    if (!op.map || op.before || !op.after || !op.after.xd || !op.after.xd[CLIP_APP]) continue;
+    if (!op.map || op.before || !op.after || !op.after.xd || !op.after.xd[CLIP_APP] || doc.pending?.restored?.has(op.id)) continue;
     if (op.map.get(op.id) !== op.after) continue;
     let by = added.get(op.map);
     if (!by) added.set(op.map, (by = new Map()));

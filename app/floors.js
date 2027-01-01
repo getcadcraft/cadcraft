@@ -245,7 +245,7 @@ export function stampFloor(doc, ops) {
   const F = floorsOf(doc);
   if (!F || F.active === F.list[0].id) return;
   for (const op of ops) {
-    if (op.map !== doc.model || op.before !== null || !op.after || op.after.type === 'viewport') continue;
+    if (op.map !== doc.model || op.before !== null || !op.after || op.after.type === 'viewport' || doc.pending?.restored?.has(op.id)) continue;
     const cur = op.map.get(op.id);
     if (!cur || floorIdOf(cur)) continue;
     doc.update(op.id, withFloor(cur, F.active), op.map);

@@ -180,7 +180,7 @@ export function setCopyHook(doc, ops) {
     for (const n of setsOf(op.before)) freed.set(n.toLowerCase(), (freed.get(n.toLowerCase()) || 0) + 1);
   }
   for (const op of ops) {
-    if (!op.map || op.before || !op.after?.xd?.[APP]) continue;
+    if (!op.map || op.before || !op.after?.xd?.[APP] || doc.pending?.restored?.has(op.id)) continue;
     if (op.map !== doc.model && !doc.layouts.some((l) => l.entities === op.map)) continue;
     const e = op.map.get(op.id);
     if (!e) continue;
