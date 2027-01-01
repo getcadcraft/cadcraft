@@ -112,6 +112,10 @@ export const SYSVARS = new Map(Object.entries({
   DIMTP: dimVar('tp', 0),
   DIMTM: dimVar('tm', 0),
   DIMTFAC: dimVar('tfac', 1, { test: (v) => v > 0 }),
+  CELTSCALE: {   // the linetype scale new objects get, on top of the drawing's (LTSCALE)
+    get: (h) => h.doc.current.lts ?? 1,
+    set: (h, raw) => { const v = vnum(raw); if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) return bad(); h.doc.current.lts = v === 1 ? null : v; h.doc.touch?.(); return true; },
+  },
   DIMSTYLE: { get: (h) => currentName(h.doc) },
   TEXTSTYLE: { get: (h) => textStyleName(h.doc) },
 }));

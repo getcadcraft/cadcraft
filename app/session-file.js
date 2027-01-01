@@ -7,6 +7,7 @@
  * ("CCSESSION:<n>:<230 characters>"), the way kind-layers.js and laser-file.js do it, in DWG and DXF; other programs open it
  * unchanged:
  *   luprec (the precision of a decimal length format), color (the current color: ACI number or #rrggbb), lt (the current linetype), lw (the current lineweight, mm),
+ *   lts (the current linetype scale, CELTSCALE),
  *   textStyle, textHeight,
  *   rc { scale: 'f' | 'a', arc, paper } — REVCLOUD's arc length choice (revcloud-scale.js, MW.230),
  *   dim { STYLE NAME: [ "CCDIMST:…" strings ] } — each dimension style's first and second arrowhead, text style and colors
@@ -62,6 +63,7 @@ export function sessionPayload(doc) {
   if (cur.linetype) o.lt = cur.linetype;
   if (Number.isInteger(doc.meta?.luprec) && doc.meta.luprec >= 0 && doc.meta.luprec <= 8 && (doc.meta.lunits ?? 2) === 2) o.luprec = doc.meta.luprec;   // the decimal format's precision: no header variable of a foreign program means the same
   if (Number.isFinite(cur.lineweight)) o.lw = cur.lineweight;
+  if (cur.lts > 0 && cur.lts !== 1) o.lts = cur.lts;
   if (cur.textStyle && !/^standard$/i.test(cur.textStyle)) o.textStyle = cur.textStyle;
   if (Number.isFinite(cur.textHeight) && cur.textHeight !== 2.5) o.textHeight = cur.textHeight;
   if (cur.revcloud) o.rc = cur.revcloud;   // MW.230
@@ -105,6 +107,7 @@ export function applySession(doc, s, headerLayer) {
   if (s.color !== undefined) cur.color = s.color;
   if (s.lt) cur.linetype = s.lt;
   if (s.lw !== undefined) cur.lineweight = s.lw;
+  if (s.lts !== undefined) cur.lts = s.lts;
   if (s.luprec !== undefined && (doc.meta.lunits ?? 2) === 2) doc.meta.luprec = s.luprec;
   if (s.textStyle) { for (const k of doc.textStyles.keys()) if (k.toUpperCase() === s.textStyle.toUpperCase()) cur.textStyle = k; }
   if (s.textHeight) cur.textHeight = s.textHeight;
