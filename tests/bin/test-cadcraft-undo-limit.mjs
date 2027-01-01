@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * test-cadcraft-undo-limit.mjs — Undo keeps the last 500 steps, and reaching that number changes nothing else: a command, a script, a LISP routine and
- * an edit of a block in place are still one step, which Undo or "discard" takes back whole (doc.js hold, trimUndo).
+ * an edit of a block in place are still one step, which Undo or "discard" takes back whole (doc.js hold, dropOldSteps).
  * Usage: node bin/test-cadcraft-undo-limit.mjs        (npm test; or node tests/bin/test-cadcraft-undo-limit.mjs from the clone)
  */
 import fs from 'node:fs';
@@ -17,7 +17,8 @@ const load = (f) => import(pathToFileURL(path.join(APP, f)).href);
 const { Doc } = await load('doc.js');
 const Cmd = await load('commands.js');
 await load('cmdline-cmds.js');
-const { runInput } = await load('agents.js');
+const { runInput, insertBlock } = await load('agents.js');
+const { stackRollback } = await load('host.js');
 const { mountUndoHook } = await load('undo-hook.js');
 const { installLisp } = await load('lisp/install.js');
 if (!installLisp.ctx) installLisp({ def: Cmd.commandRegistry.add, lookup: Cmd.lookup, commands: new Map(), aliases: new Map() });
@@ -37,7 +38,7 @@ const type = async (eng, ...lines) => { for (const s of lines) { eng.text(s); aw
 const lisp = (eng, text) => installLisp.ctx.runHidden(eng, '_LISPEVAL', text, { kind: 'eval', text });
 const points = (n) => `(setq i 0) (repeat ${n} (setq i (1+ i)) (entmake (list (cons 0 "POINT") (cons 8 "0") (list 10 (float i) 9.0 0.0))))`;
 
-for (const n of [3, 499, 500, 549, 550, 551, 900]) {
+for (const n of [3, 499, 500, 501, 900]) {
   const at = `after ${n} steps: `;
   { const { doc, eng } = start(n), c0 = doc.count();
     await type(eng, 'LINE', '0,0', '5,0', '5,5', '0,5', '');
@@ -55,12 +56,21 @@ for (const n of [3, 499, 500, 549, 550, 551, 900]) {
     same([open, !!doc.refEdit, doc.count() - c0], [true, false, 0], at + 'an edit in place that is discarded leaves nothing in the drawing'); }
 }
 
+for (const n of [3, 500, 900]) {   // what remembers a place in the list while nothing runs
+  const { doc, eng, host } = start(n), c0 = doc.count(), rb = stackRollback(() => doc), tok = rb.begin();
+  doc.change('PREVIEW', () => doc.add({ type: 'point', x: 1, y: 1, layer: '0' })); rb.rollback(tok);
+  same(doc.count() - c0, 0, `after ${n} steps: an assistant's preview is taken back`);
+  await insertBlock(eng, doc, host, { block: 'Door', at: [1, 1], layer: 'Doors' });
+  const c1 = doc.count(); doc.undo(); same([c1 - c0, doc.count() - c0], [1, 0], `after ${n} steps: a block placed on a layer by an assistant is one step`);
+}
 {   // the list itself
-  const { doc, eng } = start(3000), n = doc.undoStack.length;
-  same(n >= 500 && n <= 550, true, 'Undo keeps at least 500 steps and not many more');
+  const undoAll = (doc) => { let n = 0; while (doc.canUndo) { doc.undo(); n++; } return n; };
+  { const { doc } = start(3000); same([undoAll(doc), doc.undo(), doc.count()], [500, null, 2500], 'Undo goes back 500 steps, then says there is no more'); }
+  const { doc, eng } = start(3000);
   await type(eng, 'BEDIT', 'Door'); for (let i = 0; i < 700; i++) doc.change('USER', () => doc.add({ type: 'point', x: i, y: 1, layer: '0' }));
-  await type(eng, 'BCLOSE', 'S'); same([doc.blocks.get('Door').entities.length, doc.undoStack.length <= 550], [701, true], 'the block editor: 700 steps of one session, then the list is short again');
+  await type(eng, 'BCLOSE', 'S'); same(doc.blocks.get('Door').entities.length, 701, 'the block editor: 700 steps in one session');
   doc.undo(); same(doc.blocks.get('Door').entities.length, 1, 'and that session is one step');
+  same(undoAll(doc), 499, 'with the 499 before it');
   const release = doc.hold(); release(); release(); same(doc.held, 0, 'a hold ends once');
 }
 {   // what a window tells Studio: each step once, with the same number for as long as it exists
