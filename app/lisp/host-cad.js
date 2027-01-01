@@ -29,6 +29,7 @@ import { aciHex } from '../doc.js';   // MW.411: grdraw / grvecs colours
 import { getDrawVar, setDrawVar } from '../drawvars.js';   // s-3261, s-3269
 import { SYSVARS } from '../sysvar-table.js';   // s-3285
 import { watchWindows } from '../script-window.js';   // s-3253
+import { tableRecordOf, recordPairs, modRecord, makeRecord, firstIn } from './records.js';
 import { bookOf } from '../book-color.js';   // FX.860
 
 /**
@@ -577,11 +578,17 @@ export class CadHost {
   entget(id, apps = []) {
     const sub = this.subOf(id);
     if (sub) return sub.pairs;
+    if (tableRecordOf(id)) return this.recordOf(id);
     const f = this.find(id);
     if (!f) return null;
     const xd = Array.isArray(apps) && apps.length ? { xdApps: apps.map(String), xdOwn: ownOf(f.e, propsXdata) } : {};
     if (f.block) return toPairs(f.e, { ename: id, owner: 'B:' + f.block.name, ...xd });
     return toPairs(f.e, { ename: id, handle: this.handle(id), space: f.space, ...xd });
+  }
+  /** A record of a table as entget shows it ('T:LAYER:Walls', from tblobjname), or null. */
+  recordOf(id) {
+    const rec = tableRecordOf(id), hit = rec && this.tableList(rec.table)?.find((x) => x.name === rec.name);
+    return hit ? recordPairs(this.doc, rec, id, hit.pairs) : null;
   }
   /** ORS2.11: REGAPP → 'added' | 'exists' | { error }. */
   regapp(name) { const r = registerApp(this.doc, name); return r.error ? r : r.added ? 'added' : 'exists'; }
@@ -635,6 +642,8 @@ export class CadHost {
       this.doc.change('ENTMOD', () => this.doc.update(ins.e.id, { ...ins.e, attrs: { ...(ins.e.attrs || {}), [sub.tag]: v } }, ins.map));
       return true;
     }
+    const rec = tableRecordOf(eref.e);
+    if (rec) { const now = this.recordOf(eref.e); return now ? modRecord(this.doc, rec, pairs, now) : { error: 'not found' }; }   // i18n-ignore (an error code the LISP side turns into nil)
     const f = this.find(eref.e);
     if (!f) return { error: 'not found' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
     const r = fromPairs(pairs, f.e, { blockExists: (n) => this.doc.blocks.has(n), isRegistered: (n) => isRegistered(this.doc, n), styleName: (n) => findStyle(this.doc, n) });   // ORS2.11
@@ -674,6 +683,7 @@ export class CadHost {
       doc.setLayer(name, { color: Math.abs(col) || 7, on: col >= 0, frozen: !!(fl & 1), locked: !!(fl & 4) });
       return { made: 'layer' };
     }
+    if (type === 'STYLE' || type === 'LTYPE') return makeRecord(doc, type, pairs);
     const r = fromPairs(pairs, null, { layer: doc.current.layer, color: doc.current.color, textHeight: doc.current.textHeight, blockExists: (n) => doc.blocks.has(n), isRegistered: (n) => isRegistered(doc, n), styleName: (n) => findStyle(doc, n) });   // ORS2.11
     if (r.error) return r;
     if (bookOf(doc.current) && !pairs.some(([c]) => c === 62 || c === 420)) r.entity.bookColor ??= doc.current.bookColor;   // FX.860: with the current color comes its name
@@ -703,6 +713,8 @@ export class CadHost {
   entlast() { const id = this.lastId(); return id === null ? null : { e: id }; }
   entnext(id) {
     if (id === null || id === undefined) { const o = this.order(); return o.length ? { e: o[0] } : null; }
+    const rec = tableRecordOf(id);
+    if (rec) { const e = firstIn(this.doc, rec); return e === null ? null : { e }; }   // a block's own record: the first object in the block
     // into a block reference's attributes, then its SEQEND, then on to the next object
     const sub = this.subOf(id);
     if (sub) {
