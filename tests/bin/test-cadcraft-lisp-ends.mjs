@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * test-cadcraft-lisp-ends.mjs — a routine's next (command …) after one that still asks: TEXT, POINT and EXPLODE end by themselves, a LINE or COPY left
- * open and a FILLET that was given a radius end when the next command starts, and LAYER, LINETYPE and DIMSTYLE with answers ask on the command line
+ * test-cadcraft-lisp-ends.mjs — a routine's next (command …) after one that still asks: TEXT, POINT and EXPLODE end by themselves, a FILLET
+ * that was only given a radius ends when the next command starts, and LAYER, LINETYPE and DIMSTYLE with answers ask on the command line
  * (lisp/host-cad.js onceDone, goesOn). Before, the next command's name went into the text, or stopped the routine.
  * Usage: node bin/test-cadcraft-lisp-ends.mjs        (npm test; or node tests/bin/test-cadcraft-lisp-ends.mjs from the clone)
  */
@@ -48,15 +48,22 @@ await goes('POINT', '(command "_.POINT" "1,1")', ['point']);
 await goes('POINT with a last Enter, as before', '(command "_.POINT" "1,1" "")', ['point']);
 await goes('EXPLODE with an entity name', '(command "_.EXPLODE" (entlast))', ['circle', 'circle']);
 await goes('EXPLODE with a last Enter, as before', '(command "_.EXPLODE" (entlast) "")', ['circle', 'circle']);
-await goes('LINE left open', '(command "_.LINE" "0,0" "1,1" "2,2")', ['line', 'line']);
-await goes('LINE left open, then UNDO End: LINE has an Undo of its own', '(command "_.UNDO" "_BE") (command "_.LINE" "0,0" "1,1" "2,2") (command "_.UNDO" "_E")', ['line', 'line']);
-await goes('COPY left open', '(command "_.COPY" (entnext) "" "0,0" "5,5")', ['line']);
 for (const [c, a] of [['FILLET', '"_R" "1"'], ['CHAMFER', '"_D" "1" "1"'], ['-DIMSTYLE', '"_R" "Standard"'], ['DIMSTYLE', '"_R" "Standard"']]) await goes(c + ' with a setting only', `(command "_.${c}" ${a})`, []);
 {
   const r = await goes('LAYER with its answers', '(command "_.LAYER" "_M" "Walls" "_C" "3" "" "")', []);
   same([r.doc.layers.get('Walls')?.color, r.doc.current.layer, r.asked], [3, 'Walls', 0], 'the layer is made and current, and no window opened');
   const q = await goes('LINETYPE with its answers', '(command "_.LINETYPE" "_S" "HIDDEN" "")', []); same([q.doc.current.linetype, q.asked], ['HIDDEN', 0], 'the linetype is current');
   same((await run('(command "LAYER")')).asked, 1, 'LAYER alone still opens its window');
+}
+{   // LINETYPE Load: nothing becomes current, and the routine goes on
+  const q = await goes('LINETYPE Load', '(command "_.LINETYPE" "_L" "HIDDEN" "acad.lin" "")', []); same([q.doc.current.linetype ?? null, q.asked], [null, 0], 'Load leaves the current linetype');
+  const r = await goes('LINETYPE Load, then Set', '(command "_.-LINETYPE" "_L" "HIDDEN,CENTER" "acad.lin" "_S" "CENTER" "")', []); same(r.doc.current.linetype, 'CENTER', 'Set after Load');
+}
+{   // what a routine does between two calls is not what the command made
+  const set = ' (setvar "CLAYER" "0") (entmake (list (cons 0 "POINT") (list 10 7.0 7.0 0.0))) ';
+  await goes('TEXT over three calls', `(command "_.TEXT" "0,0" "2.5")${set}(command "0") (command "Hello")`, ['point', 'text Hello']);
+  for (const [c, first] of [['MOVE', '(entnext) "" "0,0"'], ['LINE', '"0,0"'], ['LINE', '"0,0" "1,1"'], ['FILLET', '"_R" "1" "5,0"'], ['COPY', '(entnext) "" "0,0" "5,5"']]) { const r = await run(`(command "_.${c}" ${first})${set}${NEXT}`); same(/; error:/.test(r.error), true, `${c} ${first}, then another command: still an error, nothing dropped in silence`); }
+  const r = await run('(command "_.DTEXT" "0,0" "2.5" "0" "Hello") (command "you" "")'); same([r.error, r.made], ['', ['text Hello', 'text you']], 'DTEXT goes on until an Enter, as before');
 }
 {   // what still waits, and what is still refused
   let r = await run('(command "_.TEXT" "0,0" "2.5" "0")'); same([r.error, r.made], ['', []], 'TEXT with no text yet makes none');
