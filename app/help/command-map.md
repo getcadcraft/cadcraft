@@ -16,7 +16,7 @@ The few that are not the same, or not built:
 - {{cmd:TABLE}}, {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are built.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (548)
+## All commands (552)
 
 | Command | Short names | What it does |
 |---|---|---|
@@ -101,6 +101,7 @@ The few that are not the same, or not built:
 | `CLIPMASK` |  | CLIPMASK clips objects to a closed shape. Make: select the objects with the shape among them (the top-most closed object in the draw order is the shape, or choose Pick shape). The shape itself is not drawn unless you choose Show shape. Release gives the objects back. Edit contents shows everything faintly while you work; Done ends it. A mask inside a mask works. DXF and DWG keep the mask, and other programs show the objects unclipped. |
 | `CLOSE` |  | Close the open drawing (asks about unsaved changes) |
 | `CLOSEALL` |  | Close every open drawing (one question about unsaved changes) |
+| `COLOR` | `COL`, `COLOUR`, `-COLOR`, `-COLOUR` | Set the color new objects get |
 | `COMMANDLINE` | `CMDLINE` | Dock or float the command line, make it one line, set its history lines, or open the history (F2) |
 | `COMPAREFILE` | `DWGCOMPARE` | Compare the drawing with a DWG or DXF file: what is only here, only there or changed (DWGCOMPARE) |
 | `COMPARESETTINGS` | `CMPSET` | Compare dimension styles, text styles, layers, sheets or units: two in this drawing, or this drawing against another open one, and copy a value across. |
@@ -333,6 +334,7 @@ The few that are not the same, or not built:
 | `OPENINGMODE` |  | Choose what the doors and windows of a wall do when you stretch it: follow its start, or stay where they are unless picked with the wall. |
 | `OPTIONKEYS` | `OPTKEYS` | Give command options letters of your own (ARRAY.PO, P), in one text file |
 | `ORIGINMARK` | `OMK` | ORIGINMARK shows or hides a small marker on the drawing's origin, the point 0,0 of the world coordinate system. It is off by default. The choice is kept in this browser. |
+| `ORTHO` |  | Turn Ortho on or off: points go straight across or straight up and down (F8) |
 | `OSNAP` | `DDOSNAP`, `OSNAPSETTINGS`, `SHORTCUTMENU` | Open the object snap menu: pick which snaps are on. Also a right-click on Snap in the status bar. |
 | `OSOPTIONS` |  | What object snap leaves out: hatches (1), the ends of dimension extension lines (4, on to start with) |
 | `OVERKILL` |  | Delete duplicate objects and merge overlapping or end-to-end lines and arcs, within a tolerance. |
@@ -388,6 +390,7 @@ The few that are not the same, or not built:
 | `RECTANG` | `REC`, `RECTANGLE` | A closed polyline from two corners, three points or as a square |
 | `REDLINE` | `RDL` | Redline to revision: read a MarkupCraft redline package, accept or reject each change, cloud the accepted ones with a revision log, and save the answers file (RDL) |
 | `REDO` |  | Redo what was undone |
+| `REDRAW` | `REDRAWALL` | Draw the screen again |
 | `REFCLOSE` |  | Finish editing a block in place: save it, or discard the changes |
 | `REFEDIT` |  | Edit a block in place, where a reference of it sits, with the rest of the drawing faded, shown or hidden as you choose; REFCLOSE saves it |
 | `REGAPP` |  | Register an application name so extended data can be attached under it. Enter alone lists the registered names. |
@@ -452,6 +455,7 @@ The few that are not the same, or not built:
 | `SHXFONTS` | `SHX` | Give CadCraft SHX fonts from a folder or files, so text styles that name them draw in them (list, remove, reverse) |
 | `SKETCHFIX` | `SKF` | Draw freehand strokes; each becomes a clean line, circle, arc, rectangle or polyline, squared and joined to the others. |
 | `SKETCHLIVE` | `SKL` | Sketch with a pen: each stroke becomes a precise line, circle, arc or rectangle as you lift the pen, snapped to the drawing, with its size to type over. |
+| `SNAP` |  | Turn Grid snap on or off, or give the spacing it uses with the grid (F9) |
 | `SOLID` | `SO` | Draw filled areas of three or four corners. |
 | `SOLIDEDIT` |  | SOLIDEDIT: edit the faces and edges of a solid |
 | `SPLINE` | `SPL` | Draw a spline through points (or with a control polygon), or turn a polyline into one |

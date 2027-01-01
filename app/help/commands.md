@@ -603,6 +603,18 @@ Alias: `G`. {{cmd:GROUP}} gives the selected objects a name they share. Select t
 
 Shows and changes a setting by name; `?` lists settings by a pattern. Typing a setting's name does the same. See [Coordinate and distance entry](topic:coordinate-entry).
 
+### ORTHO, SNAP, -OSNAP and COLOR
+
+Drafting settings at the command line, as scripts and LISP routines give them. The buttons in the status bar and the Properties panel show the same settings.
+
+- {{cmd:ORTHO}}: `ON` or `OFF` ({{key:F8}}).
+- {{cmd:SNAP}}: `ON` or `OFF` for {{ui:Grid snap}} ({{key:F9}}), or a spacing. Grid snap follows the grid, so the grid gets that spacing too.
+- `-OSNAP`: the running object snaps with commas, such as `END,MID,INT`; `NONE` turns them off. {{cmd:OSNAP}} opens the menu, and in a routine or a script it asks the same.
+- {{cmd:COLOR}}: the color new objects get: `1` to `255`, a name such as `red`, `r,g,b`, `ByLayer` or `ByBlock`.
+- {{cmd:REDRAW}} draws the screen again.
+
+{{cmd:ORTHO}}, {{cmd:SNAP}}, `-OSNAP` and {{cmd:REDRAW}} also work inside another command with an apostrophe: `'ORTHO`.
+
 ### PAN
 
 Aliases: `P`. Moves the view by two points (`Specify base point or displacement`, `Specify second point`). `'PAN` works inside another command. Dragging with the middle mouse button pans at any time.

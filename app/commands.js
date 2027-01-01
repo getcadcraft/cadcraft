@@ -138,7 +138,7 @@ export function pointWord(text) {
 
 export class Cancel extends Error { constructor() { super('Cancel'); } }
 const VIEW_CMDS = new Set(['ZOOM', 'PAN']);   // s-3283: these run inside a waiting command
-const TRANSPARENT = new Set(['ZOOM', 'PAN', 'OSNAP', 'SETVAR', 'HELP', 'REGEN', 'OSOPTIONS', 'DYNPIFORMAT', 'DYNPICOORDS']);   // s-3287: what 'NAME may run (and any setting's name)
+const TRANSPARENT = new Set(['ZOOM', 'PAN', 'OSNAP', '-OSNAP', 'ORTHO', 'SNAP', 'REDRAW', 'SETVAR', 'HELP', 'REGEN', 'OSOPTIONS', 'DYNPIFORMAT', 'DYNPICOORDS']);   // s-3287: what 'NAME may run (and any setting's name)
 
 const fmt = (n) => (Math.abs(n) < 1e-10 ? '0' : Number(n.toFixed(4)).toString());
 
@@ -5001,6 +5001,8 @@ def('SHORTCUTS', ['KEYS'], async (c) => {
 
 // ---- OSNAP / DDOSNAP / SHORTCUTMENU: the object snap menu by name (desktop report 2026-11-05) ----
 def('OSNAP', ['DDOSNAP', 'OSNAPSETTINGS', 'SHORTCUTMENU'], async (c) => {
+  const line = (c.engine.running !== 'OSNAP' && !c.engine.inView) || c.engine.scripted > 0 ? COMMANDS.get('-OSNAP') : null;   // a LISP routine or a script: the menu would leave it waiting
+  if (line) return line.fn(c);
   if (!c.host.openSnapKinds) { c.print(t('cmd.osnap.browser')); return; }
   c.host.openSnapKinds();
 }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.osnap.help' });
