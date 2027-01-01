@@ -36,6 +36,7 @@ export function cleanSession(o) {
   const lt = nameOf(o.lt); if (lt) out.lt = lt;
   if (Number.isInteger(o.luprec) && o.luprec >= 0 && o.luprec <= 8) out.luprec = o.luprec;
   if (Number.isFinite(o.lw) && o.lw >= -3 && o.lw <= 2.11) out.lw = o.lw;
+  if (Number.isFinite(o.lts) && o.lts > 0 && o.lts < 1e9) out.lts = o.lts;
   const ts = nameOf(o.textStyle); if (ts) out.textStyle = ts;
   if (Number.isFinite(o.textHeight) && o.textHeight > 0 && o.textHeight < 1e7) out.textHeight = o.textHeight;
   const ly = nameOf(o.layer); if (ly) out.layer = ly;
