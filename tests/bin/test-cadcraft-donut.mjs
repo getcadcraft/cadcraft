@@ -65,6 +65,13 @@ same(await after('SO', ['0,0', '10,0', '10,5', '0,5', '']), ['solid 0,0 10,0 10,
 same(await after('SOLID', ['0,0', '10,0', '5,8', '', '']), ['solid 0,0 10,0 5,8'], 'three corners');
 same(await after('SOLID', ['0,0', '10,0', '0,5', '10,5', '0,9', '10,9', '']), ['solid 0,0 10,0 10,5 0,5', 'solid 0,5 10,5 10,9 0,9'], 'the next one starts on the last side');
 same(await after('SOLID', ['0,0', '10,0', '']), [], 'two points make nothing');
+for (const q of ['0,0', '10,0', '5,8']) same(await after('SOLID', ['0,0', '10,0', '5,8', q, '']), ['solid 0,0 10,0 5,8'], 'the fourth point back on a corner, ' + q + ': three corners');
+{   // typed at the command line with typed coordinates counting from the last point
+  const h = start();
+  h.eng.run('SOLID'); await wait(2);
+  for (const a of ['10,10', '5,0', '0,5', '-5,0', '']) { h.eng.text(h.eng.typedRelative(a) ?? a); await wait(2); }
+  same(h.doc.all().map(told), ['solid 10,10 15,10 15,15 10,15'], 'every point after the first counts from the one before it');
+}
 { const h = await run('SOLID', ['0,0', '5,0', '10,0', '', '']); same([h.made, h.said.some((s) => s.startsWith('Those points'))], [[], true], 'three points on a line: said, and nothing drawn'); }
 same([D.solidOf([{ x: 5e6, y: 5e6 }, { x: 5e6 + 1, y: 5e6 }, { x: 5e6, y: 5e6 + 1 }]) !== null, D.solidOf([{ x: 1, y: 1 }, { x: 1, y: 1 }, { x: 1, y: 1 }])], [true, null], 'far from 0,0, and three times the same point');
 

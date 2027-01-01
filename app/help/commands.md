@@ -160,7 +160,7 @@ A donut is a closed polyline with a width, so {{cmd:PEDIT}} and Properties can c
 
 Alias: `SO`. {{cmd:SOLID}} draws filled areas with three or four straight sides, such as an arrowhead.
 
-- `Specify first point`, `Specify second point`, `Specify third point`, then `Specify fourth point`, or {{key:Enter}} for a triangle. You can give the corners round the area, or in two pairs: the sides are drawn so that they do not cross.
+- `Specify first point`, `Specify second point`, `Specify third point`, then `Specify fourth point`, or {{key:Enter}} for a triangle. The first two points are one side. The third and fourth can come in either order: all the way round the area, or the third beside the first.
 - It then asks for the third and fourth point of the next area, which starts on the last side. {{key:Enter}} ends.
 
 {{cmd:FILL}} turns the filling of both off and on for the whole drawing. To fill any closed outline, use {{cmd:HATCH}}.
