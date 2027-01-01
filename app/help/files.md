@@ -94,6 +94,8 @@ There are three ways to save. Each one downloads a copy.
 
 **Kept from Open to Save.** When you open a DXF, the objects CadCraft has no use for stay with the drawing and go back into the file when you save it as DXF: entities of types it does not draw (tolerances, surfaces, helixes, lights and the like), their extension dictionaries, records such as XRECORD, the other program's own dictionaries, classes, named viewports, linetypes with shapes or text, header settings, and tables it does not know. Each keeps its handle and its owner. They cannot be selected or edited here. If you delete the thing a kept object belonged to, it goes with it, and a kept object that needs a newer version than the one you save is left out; the save says how many.
 
+**Names in other capitals.** In a DXF, `Walls` and `WALLS` are the same layer, and some programs write a name one way in the list of layers and another way on an object. The object opens on the layer of the list, and a block reference finds its block the same way. Two layers or blocks that the file itself lists apart stay apart. A name with letters that an older DXF writes as `\U+` escapes, such as `Wände`, opens as it was typed.
+
 **Old code pages.** A DXF in an old code page (the DOS pages 437, 850, 852, 855, 857, 860, 861, 863, 864, 865, 866 and 869, the Windows pages 1250 to 1258, the Cyrillic, Greek, Turkish, Baltic, Thai, Chinese, Japanese and Korean pages, ISO 8859 and Mac Roman) opens with its text right. The Korean Johab page is not read.
 
 **The view.** A drawing saved here opens on the view you left it at, in CadCraft and in other programs: the file keeps the center and height of the view in its active viewport record. Each sheet's own view is kept apart from the model's. {{ui:Settings}} › {{ui:When a saved drawing opens}} switches to {{ui:Zoom to the whole drawing}}. A file whose saved view does not show its drawing always opens zoomed to the whole drawing.
@@ -126,6 +128,8 @@ Each version is checked by reading the saved files back with three other program
 - Block references with their scale, rotation and attribute values.
 - Solid fills, and patterned hatches with their pattern, scale and angle (the pattern's own lines, so other programs draw the same lines CadCraft does).
 - Dimensions, as real dimensions: other programs re-measure them when they are stretched. Each keeps its own settings (text height, arrow size, decimals, length format) and its text, and carries the drawn copy every DWG dimension has.
+- Dimensions CadCraft can only show as drawn (an angular dimension between two lines, for example), as the dimensions they were. You can move them, and copy them with COPY; one that is turned, scaled, changed or pasted from the clipboard is saved as a block, and the history says so.
+- Leaders, as leaders. A leader stays tied to its note for other programs while you change neither of them.
 - Sheets (layouts): each sheet with its paper size and units, what is drawn on it, and its viewports with their view and scale.
 - Named views.
 - Multileaders, as multileaders.

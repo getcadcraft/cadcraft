@@ -68,6 +68,23 @@ import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: load(
 const LOG_OPS_MAX = 20000;   // 0.13 PERF.28: a step with more operations than this is logged as "everything changed" (noteVersion)
 const LOG_KEEP = 64;         // …and this many versions are kept
 const UNDO_STEPS = 500;      // what Undo keeps (dropOldSteps)
+/** Live: the layer table when a step from `from` to `to` is taken back or made again. What others did since (`now`, a Map) stays: only the
+ *  layers, properties and order the step itself changed move, as live.js sends them, so every window ends with the same table. */
+function layersSince(from, to, now) {
+  const was = new Map(from.map((l) => [l.name, l])), is = new Map(to.map((l) => [l.name, l])), out = new Map(now);
+  for (const [name, l] of is) {
+    const w = was.get(name);
+    if (!w) { out.set(name, l); continue; }
+    if (!out.has(name)) continue;   // someone deleted or renamed it since: it stays gone
+    const n = { ...out.get(name) };
+    for (const f of new Set([...Object.keys(w), ...Object.keys(l)])) if (w[f] !== l[f] && JSON.stringify(w[f]) !== JSON.stringify(l[f])) { if (l[f] === undefined) delete n[f]; else n[f] = l[f]; }
+    out.set(name, n);
+  }
+  for (const name of was.keys()) if (!is.has(name)) out.delete(name);
+  const order = [...is.keys()], moved = [...was.keys()].filter((n) => is.has(n)).concat(order.filter((n) => !was.has(n))).some((n, i) => n !== order[i]);
+  return moved ? [...new Map([...order.filter((n) => out.has(n)).map((n) => [n, out.get(n)]), ...out]).values()] : [...out.values()];
+}
+
 export class Doc {
   /** (doc, ops) → void, run inside every change before it is recorded (add-ons, docs/ADDONS-SPEC.md §5.4); static, so a
    *  drawing swapped in from another tab (swapContent) keeps them. */
@@ -517,12 +534,18 @@ export class Doc {
     else if (op.solids) this.solids = v;   // setSolids: the kept objects of other programs (BOUNDARYCUT)
     else if (op.units) this.meta.units = v;   // model3d.js setUnits: the units and the 3D model's scale, one step
     else if (op.meta) Object.assign(this.meta, v);   // setMeta: the length format (units.js)
-    else if (op.dimCurrent) this.current.dim = { ...v };   // MW.240: the current dimension settings, changed by a standards fix
+    else if (op.dimCurrent) {                         // dimstyles.js setLive: which dimension style is current, and its settings
+      const from = forward ? op.before : op.after, dim = op.other ? { ...v } : { ...this.current.dim };
+      // not another style: only what this step changed, so a setting typed since (DIMSCALE) stays
+      if (!op.other) for (const k of new Set([...Object.keys(from), ...Object.keys(v)])) if (from[k] !== v[k]) { if (v[k] === undefined) delete dim[k]; else dim[k] = v[k]; }
+      this.current.dim = dim; this.current.dimstyle = op.names[forward ? 1 : 0];
+    }
     else if (op.views) this.views = v;               // setViews: named views
     else if (op.layerState) {                         // setLayerState / setLayer: the layer table and current layer
+      const list = this.liveHook ? layersSince((forward ? op.before : op.after).list, v.list, this.layers) : v.list;
       this.layers.clear();
-      for (const l of v.list) this.layers.set(l.name, { ...l });
-      this.current.layer = v.current;
+      for (const l of list) this.layers.set(l.name, { ...l });
+      this.current.layer = this.liveHook && !this.layers.has(v.current) ? '0' : v.current;
       this.layersMoved = true;
     }
     else if (op.style) { if (v) this[op.style].set(op.name, { ...v }); else this[op.style].delete(op.name); }   // setStyle
@@ -557,6 +580,14 @@ export class Doc {
     if (this.undoStack.length - mark < 2) { if (this.undoStack.length > mark) this.undoStack[mark].label = label; return; }
     const steps = this.undoStack.splice(mark);
     this.undoStack.push({ label, ops: steps.flatMap((s) => s.ops), ...(steps.some((s) => s.live) ? { live: true } : {}) });
+  }
+
+  /** Take back every step made since mark(). `forget`: for good, no Redo (an edit that is discarded, a preview). */
+  undoTo(mark, forget = false) {
+    // live: undo() goes by person there and leaves this list as long as it was, so counting it down would never end
+    if (this.liveHook) { if (this.undoStack.length > mark) this.liveHook.undoTo(mark, forget); }
+    else while (this.undoStack.length > mark && this.undo() !== null);
+    if (forget) this.redoStack.length = 0;
   }
 
   get canUndo() { const top = this.undoStack[this.undoStack.length - 1]; return !!top && !top.dropped; }

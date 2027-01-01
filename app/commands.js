@@ -45,6 +45,7 @@ import { textUnitOf, withTextUnit, textUnitMm } from './dimstyle.js';
 import { sheetContents, defaultPaper, makePaper, aimViewport, modelExtents, scaleLabel } from './sheets.js';
 import { defaultAttrs, attrRows, nextNumber, oneLine, mlIn, mlOut } from './attrs.js';
 import { planCopy, applyCopy, unitWord } from './blockcopy.js';
+import { findBlock } from './draft-small.js';
 import { ensureLibraryBlock, libraryAttrs, stretchRefused } from './libplace.js';
 import { Clipboard, makeClip, basePoint, pastePreview, pasteClip, pasteScale, pasteMatrix } from './clipboard.js';
 import { wblockDoc } from './wblock.js';
@@ -4073,7 +4074,9 @@ def('BLOCK', ['B', 'BMAKE'], async (c) => {
     name = (await c.string(t('cmd.block.enter_block_name'))).trim();
     if (!name) return;
     if (!validBlockName(name)) { c.print(t('cmd.block.badname')); continue; }
-    if (c.doc.blocks.has(name)) {
+    const here = findBlock(c.doc, name);   // `CHAIR` is the block Chair
+    if (here) {
+      name = here;
       const k = await c.keyword(t('cmd.block.redefine', { name }), { options: [opt('Y', t('opt.yes')), opt('N', t('opt.no'))], default: 'N' });
       if ((k?.option || k) !== 'Y') continue;
     }
@@ -4273,8 +4276,7 @@ export function closeBlockEdit(doc, save) {
     if (attdefsDiffer(be.attdefs0 || [], attdefs)) doc.change('BEDIT', () => { be.synced = syncBlock(doc, be.name); });
     doc.squash(be.mark, 'BEDIT');
   } else {
-    while (doc.undoStack.length > be.mark) doc.undo();
-    doc.redoStack.length = 0;
+    doc.undoTo(be.mark, true);
   }
   return be;
 }
@@ -4531,8 +4533,7 @@ export function closeRefEdit(doc, save) {
     });
     doc.squash(re.mark, 'REFEDIT');
   } else {
-    while (doc.undoStack.length > re.mark) doc.undo();
-    doc.redoStack.length = 0;
+    doc.undoTo(re.mark, true);
   }
   return re;
 }

@@ -20,7 +20,7 @@ import { unitsOf } from './units.js';
 import { fontName } from './font.js';
 import { STANDARD as LT_STANDARD } from './linetypes.js';
 import { findName as findText, styleOf as textStyleOf, listStyles as textStyles, modifyStyle as modifyText } from './textstyles.js';
-import { findName as findDim, styleOf as dimStyleOf, listStyles as dimStyles, modifyStyle as modifyDim, differences, currentName as currentDim, isStandard } from './dimstyles.js';
+import { findName as findDim, styleOf as dimStyleOf, listStyles as dimStyles, modifyStyle as modifyDim, differences, isStandard } from './dimstyles.js';
 import { auditDoc } from './audit.js';
 import { cleanRecord } from './standards-file.js';
 
@@ -389,11 +389,7 @@ const FIXES = {
     const n = w && findDim(doc, w.name);
     if (!n) return { error: 'gone' };
     const patch = Object.fromEntries(dimDiffs(dimStyleOf(doc, n), w.values).map((k) => [k, w.values[k]]));
-    const live = n === currentDim(doc) || (isStandard(n) && isStandard(currentDim(doc)));
-    const before = { ...doc.current.dim };
     modifyDim(doc, n, patch);
-    // the current style's settings live outside the style table: keep them in the same undo step (doc.apply 'dimCurrent')
-    if (live) doc.pending.ops.push({ dimCurrent: true, before, after: { ...doc.current.dim } });
     return { ok: true, changed: 1, left: 0 };
   },
   'linetype-missing'(doc, std, f) { needLinetype(doc, std, f.args.name); return { ok: true, changed: 1, left: 0 }; },

@@ -25,8 +25,8 @@ const BAD_CHARS = /[<>/\\":;?*|,=`]/;
 export function findLayer(doc, name) {
   const s = String(name ?? '').trim();
   if (doc.layers.has(s)) return s;
-  const u = s.toUpperCase();
-  for (const k of doc.layers.keys()) if (k.toUpperCase() === u) return k;
+  const u = s.toLowerCase();   // not upper case: that makes `Straße` and `STRASSE` one name
+  for (const k of doc.layers.keys()) if (k.toLowerCase() === u) return k;
   return null;
 }
 
