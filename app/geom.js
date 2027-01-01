@@ -1327,9 +1327,10 @@ export function txEntity(e, m) {
       if (sim.flip) [a0, a1] = [a1, a0];
       return { ...e, cx: c.x, cy: c.y, r: e.r * sim.s, a0: normAngle(a0), a1: normAngle(a1) };
     }
-    case 'poly': {   // its widths come along, and grow with a scale
+    case 'poly': {   // its widths come along, and grow with a scale; so do the corners a fit or spline curve was made from (PEDIT's Decurve)
       const wide = (o) => Object.fromEntries(['w', 'sw', 'ew'].filter((k) => typeof o[k] === 'number').map((k) => [k, o[k] * sim.s]));
-      return { ...e, ...wide(e), pts: e.pts.map((p) => ({ ...P(p.x, p.y), b: sim.flip ? -(p.b || 0) : (p.b || 0), ...wide(p) })) };
+      const moved = (list) => list.map((p) => ({ ...P(p.x, p.y), b: sim.flip ? -(p.b || 0) : (p.b || 0), ...wide(p) }));
+      return { ...e, ...wide(e), pts: moved(e.pts), ...(e.frame ? { frame: moved(e.frame) } : {}) };
     }
     case 'ellipse': {
       const c = P(e.cx, e.cy), a = P(e.cx + e.mx, e.cy + e.my);
@@ -1536,7 +1537,7 @@ function offsetPoly(e, d, side) {
     pts.push({ x: s.x, y: s.y, b: e.pts[i].b || 0 });
   }
   if (!e.closed) { const last = end(off[n - 1]); pts.push({ x: last.x, y: last.y, b: 0 }); }
-  return { ...e, pts };
+  return { ...uncurved(e), pts };
 }
 
 // ---------------------------------------------------------------------------
@@ -1697,6 +1698,8 @@ const taperOn = (e, pts, i, atStart, f) => {
   else { const end = Math.max(0, was.sw + (was.ew - was.sw) * f); pts[i] = { ...pts[i], sw: was.sw, ew: end }; pts[i + 1] = { ...pts[i + 1], sw: end, ew: end }; }
 };
 
+/** A fit or spline curve (PEDIT) whose shape was changed: an ordinary polyline from now on, since its old corners no longer describe it. */
+const uncurved = (e) => { if (!e.frame) return e; const { frame, curve, ...rest } = e; return rest; };
 /** The piece of a line / arc / open poly between parameters t0 < t1. */
 export function subEntity(e, t0, t1) {
   if (t1 - t0 < (UNBOUNDED.has(e.type) ? 1e-15 : 1e-9)) return null;
@@ -1735,7 +1738,7 @@ export function subEntity(e, t0, t1) {
     pts.push({ ...at(i, ta), b: partBulge(i, ta, tb), ...wide });
     if (i === i1) pts.push({ ...at(i, tb), b: 0, ...(wide ? { sw: wide.ew, ew: wide.ew } : {}) });
   }
-  return { ...e, closed: false, pts };
+  return { ...uncurved(e), closed: false, pts };
 }
 
 /**
@@ -1921,7 +1924,7 @@ export function extendEntity(e, boundaries, pick, blocks, { edgeExtend = false }
     const pts = e.pts.map((v) => ({ ...v }));
     if (atStart) { pts[0].x = tmp.x2; pts[0].y = tmp.y2; } else { pts[n - 1].x = tmp.x2; pts[n - 1].y = tmp.y2; }
     taperOn(e, pts, atStart ? 0 : n - 2, atStart, dist(p, { x: tmp.x2, y: tmp.y2 }) / dist(p, q));
-    return { ...e, pts };
+    return { ...uncurved(e), pts };
   }
   return null;
 }
@@ -2102,7 +2105,7 @@ export function lengthenEntity(e, pick, { delta = 0, dAngle = null } = {}) {
       if (!(nl > EPS)) return { error: 'short' };
       const ux = (Q.x - P.x) / L, uy = (Q.y - P.y) / L;
       if (atStart) { pts[0].x = Q.x - ux * nl; pts[0].y = Q.y - uy * nl; } else { pts[n - 1].x = P.x + ux * nl; pts[n - 1].y = P.y + uy * nl; }
-      return { ...e, pts };
+      return { ...uncurved(e), pts };
     }
     const a = bulgeArc(P, Q, b), sw = a.a1 - a.a0, ns = sw + (dAngle ?? delta / a.r);
     if (!(ns > 1e-9)) return { error: 'short' };
@@ -2117,7 +2120,7 @@ export function lengthenEntity(e, pick, { delta = 0, dAngle = null } = {}) {
       pts[n - 1].x = nq.x; pts[n - 1].y = nq.y;
     }
     pts[i].b = dir * Math.tan(ns / 4);
-    return { ...e, pts };
+    return { ...uncurved(e), pts };
   }
   return { error: 'type' };
 }
@@ -2249,7 +2252,7 @@ export function stretchEntity(e, inside, dx, dy) {
         const j = (i + 1) % n;
         if (hit[i] !== hit[j] && Math.abs(e.pts[i].b || 0) > 1e-12) pts[i].b = keepSagitta(e.pts[i].b, dist(e.pts[i], e.pts[j]), dist(pts[i], pts[j]));
       }
-      return { ...e, pts };
+      return { ...e, pts, ...(e.frame ? { frame: e.frame.map((p) => (inside(p) ? { ...p, ...mv(p) } : p)) } : {}) };
     }
     case 'arc': {
       const c = { x: e.cx, y: e.cy }, s = polar(c, e.a0, e.r), t = polar(c, e.a1, e.r);
@@ -2421,7 +2424,7 @@ function cutTarget(t, T, keep, e = t.e) {
     pts[i].b = Math.tan(normAngle(a1 - a0) / 4) * (p.rev ? -1 : 1);
     taperOn(e, pts, i, atStart, normAngle(a1 - a0) / (normAngle(p.a1 - p.a0) || TAU));
   } else taperOn(e, pts, i, atStart, dist(pts[i], pts[i + 1]) / dist(e.pts[i], e.pts[i + 1]));
-  return { e: { ...e, pts } };
+  return { e: { ...uncurved(e), pts } };
 }
 
 /** Corner of two straight pieces at x, along the unit rays ua and ub: fillet points for radius r. */
@@ -2467,7 +2470,7 @@ function spliceCorner(e, k, a, bulge, b) {
   const into = partWidths(e, p, 0, dist(p, a) / (dist(p, x) || 1)), on = partWidths(e, x, dist(x, b) / (dist(x, q) || 1));   // the corner piece goes from the width where one segment now ends to the one where the other begins
   Object.assign(pts[i], into);
   pts.splice(k, 1, { x: a.x, y: a.y, b: bulge, ...(into ? { sw: into.ew, ew: on.sw } : {}) }, { x: b.x, y: b.y, b: pts[k].b || 0, ...on });
-  return { ...e, pts: dedupe(pts, e.closed) };
+  return { ...uncurved(e), pts: dedupe(pts, e.closed) };
 }
 
 /** Drop vertices on top of the one before (zero-length segments a corner can leave). */
@@ -2718,7 +2721,7 @@ export function polyCorners(e, kind, spec) {
     if (r) pts.push({ x: r.a.x, y: r.a.y, b: r.bulge, ...(own ? { sw: partWidths(src, pr, 0, part(pr, p, r.a)).ew, ew: own.sw } : {}) }, { x: r.b.x, y: r.b.y, b: p.b || 0, ...own });
     else pts.push({ ...p, ...own });
   });
-  return { e: { ...src, pts: dedupe(pts, closed) }, done: repl.size, short, arcs, removed };
+  return { e: { ...uncurved(src), pts: dedupe(pts, closed) }, done: repl.size, short, arcs, removed };
 }
 
 /** Explode: a polyline into lines/arcs, an insert into its (transformed) block entities. */

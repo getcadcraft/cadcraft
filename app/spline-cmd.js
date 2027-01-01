@@ -273,28 +273,37 @@ function toPoly(e, how = { mode: 0, precision: 10 }) {   // ORS2.4: `how` = { mo
   return null;
 }
 
-/** Fit curve / spline curve through (or along) a polyline's vertices, as a polyline with many short segments; the corners stay in `frame`. */
+const hasWidths = (pts) => pts.some((p) => p.sw !== undefined || p.ew !== undefined);
+/** Fit curve / spline curve through (or along) a polyline's vertices, as a polyline with many short segments; the corners stay in `frame`.
+ *  Segments with widths of their own: a fit curve tapers from vertex to vertex as they did, a spline curve evenly from the first width to the last. */
 export function curvePoly(e, kind, perSpan = 8) {
-  const frame = (e.frame || e.pts).map((p) => ({ x: p.x, y: p.y, b: 0 }));
+  const src = e.frame || e.pts, own = hasWidths(src), w0 = e.w || 0;
+  const frame = src.map((p) => ({ x: p.x, y: p.y, b: 0, ...(own ? { sw: p.sw ?? w0, ew: p.ew ?? w0 } : {}) }));
   if (frame.length < 3) return e;
   const sp = kind === 'fit' ? S.fitSpline(frame, { closed: !!e.closed }) : S.cvSpline(frame, { degree: kind === 'quad' ? 2 : 3, closed: !!e.closed });
   if (!sp) return e;
   const pts = S.polyline(sp, perSpan).map((p) => ({ x: p.x, y: p.y, b: 0 }));
   if (pts.length < 2) return e;
+  if (own) {
+    const segs = e.closed ? frame.length : frame.length - 1, all = e.closed ? pts.length : pts.length - 1, along = (a, b, t) => a + (b - a) * t;
+    pts.forEach((p, j) => {
+      const s = Math.min(Math.floor(j * segs / all + 1e-9), segs - 1), part = (k) => (kind === 'fit' ? along(frame[s].sw, frame[s].ew, Math.min(1, k * segs / all - s)) : along(frame[0].sw, frame[segs - 1].ew, Math.min(1, k / all)));
+      p.sw = part(j); p.ew = part(j + 1);
+    });
+  }
   return { ...e, pts, frame, curve: kind };
 }
 export function decurvePoly(e) { if (!e.frame) return e; const out = { ...e, pts: e.frame.map((p) => ({ ...p })) }; delete out.frame; delete out.curve; return out; }
-export function reversePoly(e) {
-  const n = e.pts.length;
-  const pts = e.pts.slice().reverse().map((p, j) => {
-    const s = e.pts[e.closed ? (n - 2 - j + n) % n : Math.max(n - 2 - j, 0)], turned = { ...p, b: e.closed || j < n - 1 ? -(s.b || 0) : 0 };   // the segment that now starts here, run the other way: its widths swap
-    if (e.pts.some((v) => v.sw !== undefined || v.ew !== undefined)) { turned.sw = s.ew ?? e.w ?? 0; turned.ew = s.sw ?? e.w ?? 0; }
+/** A polyline's vertices run the other way: each segment's bulge turns round and its two widths swap. */
+const reversed = (e, list) => {
+  const n = list.length, own = hasWidths(list), w = e.w ?? 0;
+  return list.slice().reverse().map((p, j) => {
+    const s = list[e.closed ? (n - 2 - j + n) % n : Math.max(n - 2 - j, 0)], turned = { ...p, b: e.closed || j < n - 1 ? -(s.b || 0) : 0 };   // the segment that now starts here, run the other way: its widths swap
+    if (own) { turned.sw = s.ew ?? w; turned.ew = s.sw ?? w; }
     return turned;
   });
-  const out = { ...e, pts };
-  if (e.frame) out.frame = e.frame.slice().reverse().map((p) => ({ ...p }));
-  return out;
-}
+};
+export const reversePoly = (e) => ({ ...e, pts: reversed(e, e.pts), ...(e.frame ? { frame: reversed(e, e.frame) } : {}) });
 
 def('PEDIT', ['PE'], async (c) => {
   let multi = false;
@@ -342,7 +351,7 @@ def('PEDIT', ['PE'], async (c) => {
     else if (k === 'O') apply('PEDIT', (e) => ({ ...e, closed: false }));
     else if (k === 'W') {
       const w = await c.distance(t('cmd.pedit.width.ask'), { default: e0.w || 0 });
-      if (typeof w === 'number' && w >= 0) apply('PEDIT', (e) => { const n = { ...e, pts: e.pts.map((p) => { const q = { ...p }; delete q.sw; delete q.ew; return q; }) }; if (w > 0) n.w = w; else delete n.w; return n; });
+      if (typeof w === 'number' && w >= 0) apply('PEDIT', (e) => { const plain = (list) => list.map(({ sw, ew, ...p }) => p), n = { ...e, pts: plain(e.pts), ...(e.frame ? { frame: plain(e.frame) } : {}) }; if (w > 0) n.w = w; else delete n.w; return n; });
     } else if (k === 'F') apply('PEDIT', (e) => curvePoly(e, 'fit'));
     else if (k === 'S') apply('PEDIT', (e) => curvePoly(e, 'cubic'));
     else if (k === 'D') { if (!hasCurve) c.print(t('cmd.pedit.nodecurve')); apply('PEDIT', (e) => decurvePoly(e)); }
