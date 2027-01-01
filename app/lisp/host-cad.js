@@ -109,6 +109,7 @@ export class CadHost {
     this.tblPos = new Map();     // tblnext position per table
     this.temp = [];              // MW.411: grdraw / grvecs lines (world units) while a routine runs
     this.tempFn = null;
+    this.undoOptions = new UndoOptions(() => this.doc);   // (command "_.UNDO" "_BE") …
     this.making = null;          // entmake BLOCK … ENDBLK: { name, base, entities, attdefs }
   }
   get c() { return this.engine.c; }

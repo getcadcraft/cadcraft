@@ -44,7 +44,7 @@ export class UndoOptions {
     const w = word(value);
     if (!w) return { undo: 1 };
     if (/^\d{1,5}$/.test(w)) return +w > 0 ? { undo: +w } : null;
-    const o = OPTIONS.find(([name, least]) => w.length >= least && name.startsWith(w) && !(name === 'BACK' && w === 'BE'));
+    const o = OPTIONS.find(([name, least]) => w.length >= least && name.startsWith(w));
     if (!o) return null;
     this.after = o[2] || null;
     if (o[0] === 'BEGIN') this.begin();
