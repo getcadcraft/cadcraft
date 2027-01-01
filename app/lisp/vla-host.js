@@ -18,6 +18,9 @@ import { objectName, dxfType, ownName } from './dxflist.js';
 import { entityBounds, txEntity, mTranslate, mRotate, mScale, mAbout, mMirror, explodeEntity, curveLength, entityArea } from '../geom.js';
 import { dimMeasure } from '../dims.js';
 import { bookOf } from '../book-color.js';   // FX.860
+import { styleNames } from './style-records.js';
+import { currentName as textStyleName, setCurrent as setTextStyle } from '../textstyles.js';
+import { currentName as dimStyleName, setCurrent as setDimStyle } from '../dimstyles.js';
 
 const ERR = (m) => ({ error: 'Automation Error. ' + m });
 const NOTFOUND = ERR('Key not found');
@@ -106,8 +109,8 @@ export function vlaCall(H, op, h, args) {
       case 'Layers': return [...doc.layers.keys()].map((n) => ({ kind: 'Layer', key: n }));
       case 'Layouts': return layoutNames().map((n) => ({ kind: 'Layout', key: n }));
       case 'Linetypes': return ['ByBlock', 'ByLayer', 'Continuous', ...doc.linetypes.keys()].map((n) => ({ kind: 'Linetype', key: n }));
-      case 'TextStyles': return [{ kind: 'TextStyle', key: 'Standard' }];
-      case 'DimStyles': return [{ kind: 'DimStyle', key: 'Standard' }];
+      case 'TextStyles': return styleNames(doc.textStyles).map((n) => ({ kind: 'TextStyle', key: n }));
+      case 'DimStyles': return styleNames(doc.dimStyles).map((n) => ({ kind: 'DimStyle', key: n }));
       case 'Views': return (doc.views || []).map((v) => ({ kind: 'View', key: v.name }));
       case 'Documents': return [{ kind: 'Doc' }];
       default: return null;
@@ -141,6 +144,8 @@ export function vlaCall(H, op, h, args) {
           case 'MODELSPACE': return { vla: { kind: 'Block', key: '*Model_Space' } };
           case 'PAPERSPACE': return { vla: { kind: 'Block', key: doc.layout ? spaceBlockName(doc, doc.layout.entities) : '*Paper_Space' } };
           case 'ACTIVELAYER': return { vla: { kind: 'Layer', key: doc.current.layer } };
+          case 'ACTIVETEXTSTYLE': return { vla: { kind: 'TextStyle', key: textStyleName(doc) } };
+          case 'ACTIVEDIMSTYLE': return { vla: { kind: 'DimStyle', key: dimStyleName(doc) } };
           case 'ACTIVELAYOUT': return { vla: { kind: 'Layout', key: doc.layout ? doc.layout.name : 'Model' } };
           case 'ACTIVESPACE': return I(doc.layout ? 0 : 1);
           case 'SAVED': return B(!doc.dirty);
@@ -322,6 +327,8 @@ export function vlaCall(H, op, h, args) {
     switch (hh.kind) {
       case 'Doc':
         if (P === 'ACTIVELAYER') { const k = v?.vla?.key; if (!doc.layers.has(k)) return ERR('Invalid input'); doc.setLayer(k, {}, { current: true }); return true; }
+        if (P === 'ACTIVETEXTSTYLE') return v?.vla?.kind === 'TextStyle' && setTextStyle(doc, v.vla.key).ok ? true : ERR('Invalid input');
+        if (P === 'ACTIVEDIMSTYLE') return v?.vla?.kind === 'DimStyle' && setDimStyle(doc, v.vla.key).ok ? true : ERR('Invalid input');
         break;
       case 'Layer': {
         const l = doc.layers.get(hh.key);
