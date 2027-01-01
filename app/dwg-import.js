@@ -488,6 +488,12 @@ function* importSteps(db, { versionTag = '' } = {}) {
     return out;
   }
 
+  /** A dimension drawn from its block. Its style's name goes along (#94: a renamed style is followed, a used one is not purged). */
+  function dimShown(e, base) {
+    report.dimBlocks = (report.dimBlocks || 0) + 1;
+    return { type: 'insert', ...base, block: e.block, x: 0, y: 0, sx: 1, sy: 1, rot: 0, dim: true, ...(e.style && !/^standard$/i.test(e.style) ? { dimstyle: String(e.style) } : {}) };
+  }
+
   /**
    * A LEADER → the object CadCraft's LEADER command makes (leader.js, `legacy`): its own points (world coordinates), an
    * arrowhead of its dimension style's size (with the entity's DSTYLE overrides), no landing and no words (the file's note
@@ -685,12 +691,12 @@ function* importSteps(db, { versionTag = '' } = {}) {
     }
     if (tagGroups && one && typeof one === 'object') tagGroups(one, e.handle);   // ORS.8
     if (one && typeof one === 'object' && e.extDict) { const x = xrecFromDwg(e, objByH); if (x.records) one.xrec = x.records; if (x.skipped) report.xrecSkipped = (report.xrecSkipped || 0) + x.skipped; }   // s-3210
-    if (one && (e.type === 'SPLINE' || e.type === 'MULTILEADER' || e.type === 'MLEADER')) {   // 0.6.1: saved back as it came unless edited (dwg-keep.js)
+    if (one && (e.type === 'SPLINE' || e.type === 'MULTILEADER' || e.type === 'MLEADER' || e.type === 'LEADER' || /DIMENSION/.test(e.type))) {   // 0.6.1: saved back as it came unless edited (dwg-keep.js)
       const k = keepFrom(e, db, one);
       if (k) one._dwg = k;
     }
     if (one && one.type === 'text' && e.extDict && (e.type === 'TEXT' || e.type === 'MTEXT' || e.type === 'ATTRIB')) { const fs = dwgFieldSource(e, db, objByH); if (fs) one._fieldSrc = fs; }   // ORS.22 (fields-cad.js): a field another program wrote, where CadCraft has the same field
-    if (!Array.isArray(c)) assoc.tag(e, one);   // s-3255
+    if (!Array.isArray(c) || c.length === 1) assoc.tag(e, one, Array.isArray(c));   // s-3255; a block reference comes as a list of its cells
     if (e.type === 'INSERT' && e.dyn && one && one.type === 'insert') { const d = dynRefFromDwg(e); if (d) one.dyn = d; }   // a dynamic block reference (0.5 DB.2)
     if ((e.type === 'INSERT' || e.type === 'MINSERT') && one && one.type === 'insert') {   // XCLIP (0.5 WL.16): xdict → ACAD_FILTER → SPATIAL
       const f = e.extDict ? objByH.get(String(objByH.get(String(objByH.get(String(e.extDict))?.entries?.ACAD_FILTER))?.entries?.SPATIAL)) : null;
@@ -860,14 +866,12 @@ function* importSteps(db, { versionTag = '' } = {}) {
         const d = dimension(e);
         if (d) return dimxApply(xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => String(v)), { type: 'dim', ...base, ...d, ...(e.block ? { block: e.block } : {}) });   // ORS.6: + its CCDIMX extras
         if (!e.block) { skip(t('dwg-import.dimension_no_block_draw')); return null; }
-        report.dimBlocks = (report.dimBlocks || 0) + 1;
-        return { type: 'insert', ...base, block: e.block, x: 0, y: 0, sx: 1, sy: 1, rot: 0, dim: true };
+        return dimShown(e, base);
       }
       case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': {   // drawn from their block when their points cannot be read
         { const d = dimension({ ...e, dimType: e.type === 'ARC_DIMENSION' ? 8 : 9 }); if (d) return dimxApply(xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => String(v)), { type: 'dim', ...base, ...d, ...(e.block ? { block: e.block } : {}) }); }   // ORS.6: real arc length / jogged radius dimensions
         if (!e.block) { skip(e.type + ' (no block to draw it from)'); return null; }   // i18n-ignore: a report key (entity type), listed as is
-        report.dimBlocks = (report.dimBlocks || 0) + 1;
-        return { type: 'insert', ...base, block: e.block, x: 0, y: 0, sx: 1, sy: 1, rot: 0, dim: true };
+        return dimShown(e, base);
       }
       case 'ACAD_TABLE': {
         if (!e.block) { skip(t('dwg-import.acad_table_no_block')); return null; }
@@ -966,7 +970,7 @@ export function layerOverrides(db, ltName = (x) => x) {
           const w = Number(v) >>> 0, how = c === 62 ? 0xc3 : w >>> 24;
           if (how === 0xc2) put(vp, l.name, 'color', '#' + (w & 0xffffff).toString(16).padStart(6, '0'));
           else if (how === 0xc3 || c === 62) { const i = c === 62 ? Math.abs(Number(v)) : w & 0xff; if (i >= 1 && i <= 255) put(vp, l.name, 'color', i); }
-        } else if (m[1] === 'LINETYPE' && c === 343) { const n = ltName(v); if (n) put(vp, l.name, 'lt', n); }
+        } else if (m[1] === 'LINETYPE' && c === 343) { const n = /^0*$/.test(String(v ?? '')) ? 'Continuous' : ltName(v); if (n) put(vp, l.name, 'lt', n); }   // no linetype at all: CadCraft up to 0.17 saved Continuous so
         else if (m[1] === 'LINEWT' && c === 91) { const n = Number(v); if (n >= 0 && n <= 211) put(vp, l.name, 'lw', n / 100); }
         else if (m[1] === 'ALPHA' && c === 440) { const tr = trFrom(Number(v)); if (tr !== undefined) put(vp, l.name, 'tr', tr); }
         else continue;

@@ -42,7 +42,7 @@ export function installReviewNotes({ el, t, doc, host, view, canvas, stage, ask,
   function place() {
     const list = notesOf(doc), space = here();
     const off = !list.length || host.ws3d?.active || view.entered;
-    layer.hidden = !!off;
+    if (layer.hidden !== !!off) layer.hidden = !!off;   // written only when it changes: cadcraft.js and the shell watch [hidden] and measure the toolbar after each write
     if (off) { if (card && (!list.length || host.ws3d?.active)) closeCard(); return; }
     Object.assign(layer.style, { left: canvas.offsetLeft + 'px', top: canvas.offsetTop + 'px', width: canvas.clientWidth + 'px', height: canvas.clientHeight + 'px' });
     const taken = [], marks = [];

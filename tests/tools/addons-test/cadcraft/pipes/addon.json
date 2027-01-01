@@ -1,0 +1,10 @@
+{
+  "id": "test.pipes",
+  "name": "Pipes test",
+  "version": "1.0.0",
+  "apps": ["cadcraft"],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "main.js",
+  "description": "For the tests only: hands its API object to the test."
+}
