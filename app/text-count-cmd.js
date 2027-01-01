@@ -57,7 +57,7 @@ def('TCOUNT', [], async (c) => {
   last.by = by?.option || by;
   let spec;
   for (;;) {
-    const given = !!c.engine.ahead, raw = (await c.string(t('tcount.numbers'), { default: last.spec })).trim(), s = given ? raw : typedText('point', raw);   // 1,5;0,5 with the decimal comma
+    const next = c.engine.ahead?.(), given = !!next?.length && next[0] !== '\\', raw = (await c.string(t('tcount.numbers'), { default: last.spec })).trim(), s = given ? raw : typedText('point', raw);   // 1,5;0,5 with the decimal comma
     spec = countSpec(s);
     if (spec) { last.spec = s; break; }
     c.print(t('tcount.bad'));

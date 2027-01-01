@@ -18,7 +18,7 @@ const P = (p) => ({ x: p.x, y: p.y });
 
 def('LEADER', ['LEAD', 'QLEADER', 'LE'], async (c) => {
   const E = c.engine, given = !!E.ahead?.().length;   // a routine or a script answers
-  const quick = given && /(^|[._'])(QLEADER|LE)$/.test(String(E.invoked || ''));   // then QLEADER takes three points at most, and a text width before the note
+  const quick = given && (!E.ahead.button || E.ahead().some((a) => a && a !== '\\')) && /(^|[._'])(QLEADER|LE)$/.test(String(E.invoked || ''));   // then QLEADER takes three points at most, and a text width before the note
   const dim = c.doc.current.dim, k = dim.scale || 1;
   E.leaderFmt ??= { arrow: true, spline: false };
   const fmt = E.leaderFmt, pts = [];

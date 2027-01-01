@@ -127,6 +127,9 @@ const look = (h) => ['Walls', 'Doors', 'Notes'].map((n) => { const l = layer(h, 
   await run(h, 'LAYERP'); same(look(h), ['1', '3', '5'], 'and nothing is left of that routine to take back'); }
 { const h = start(); h.doc.setLayer('Walls', { color: 30 }); h.doc.change('x', () => h.doc.remove(h.ids.a)); await run(h, 'LAYDEL', 'N', 'Walls', '', 'Y'); if (layer(h, 'Walls')) changeLayers(h.doc, 'x', (s) => { s.list = s.list.filter((l) => l.name !== 'Walls'); });
   h.doc.setLayer('Walls', { color: 7 }); same(layer(h, 'Walls').color, 7, '(a new layer Walls)'); await run(h, 'LAYERP'); same(layer(h, 'Walls').color, 7, 'a new layer with the name of a deleted one does not get its settings'); }
+{ const h = start(), current = (n) => changeLayers(h.doc, 'CLAYER', (s) => { s.current = n; });
+  h.doc.setLayer('Notes', {}); h.doc.setLayer('Spare', {}); current('Notes'); h.doc.setLayer('Walls', { frozen: true }); h.doc.setLayer('Spare', { on: false }); h.doc.setLayer('Walls', { frozen: false }); current('Walls');
+  changeLayers(h.doc, 'LAYDEL', (s) => { s.list = s.list.filter((l) => l.name !== 'Notes'); }); await run(h, 'LAYERP'); same([layer(h, 'Spare').on !== false, !!layer(h, 'Walls').frozen, h.doc.current.layer], [true, false, 'Walls'], 'a step that could only freeze the current layer is passed over'); }
 { const h = start(); await run(h, 'LAYISO', { select: [h.ids.a] }); await run(h, 'LAYERP'); h.doc.undo(); same(look(h), ['1', '3 off', '5 off'], '(LAYISO, LAYERP, Undo)'); await run(h, 'LAYUNISO'); same(look(h), ['1', '3', '5'], 'LAYUNISO still knows what LAYISO did'); }
 // in a live session Undo and other people change the layers without a step in this list
 const other = (h, name, o) => Object.assign(layer(h, name), o);

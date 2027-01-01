@@ -23,6 +23,7 @@ await load('leader-cmd.js');
 const TC = await load('text-count-cmd.js');
 const { textCorners } = await load('geom.js');
 const { runInput } = await load('agents.js');
+await load('layerline-cmd.js');
 const { parseMacro, playSteps } = await load('macro.js');
 const { decimalComma } = await load('decimalcomma.js');
 
@@ -35,7 +36,7 @@ const text = (x, y, s, o = {}) => ({ type: 'text', layer: '0', color: null, x, y
 function start(...objects) {
   const doc = new Doc(), said = [];
   const host = { cursor: { x: 0, y: 0 }, selection: new Set(), print: (s) => said.push(String(s)), prompt() {}, preview() {}, onCommand() {}, setSelection(s) { this.selection = new Set(s); }, hit: null, view: { scale: 1 }, pickAt() { return this.hit; },
-    boxes: 0, async editText() { this.boxes++; await wait(5); return { s: 'typed in the box' }; } };   // the app's typing box
+    boxes: 0, open: 5, async editText() { this.boxes++; await wait(this.open); return { s: 'typed in the box' }; } };   // the app's typing box
   const h = { doc, said, host, ids: [], eng: new Cmd.Engine(doc, host) };
   doc.change('x', () => { for (const e of objects) h.ids.push(doc.add(e).id); });
   return h;
@@ -85,13 +86,17 @@ for (const [text, want, boxes, what] of [
   ['MTEXT 0,0 50,-20\nCIRCLE 0,0 5\n', [['text', 'typed in the box', 50], ['circle', null]], 1, 'a script without words: the box, then the next command'],
   ['LEADER 0,0 5,5 \nCIRCLE 0,0 5\n', [['mleader', 'typed in the box', 2], ['circle', null]], 1, 'the same for LEADER'],
   ['MTEXT 0,0 50,-20\nLINE 0,0 1,1 \nCIRCLE 0,0 5\n', [['text', 'typed in the box', 50], ['line', null], ['circle', null]], 1, 'a next command that ends with Enter'],
+  ['MTEXT 0,0 50,-20\nERASE\nALL\n\nCIRCLE 0,0 5\n', [['circle', null]], 1, 'a next command that asks for objects'],
+  ['MTEXT 0,0 50,-20\nPlan\n\nCIRCLE 0,0 5\n', [['text', 'Plan', 50], ['circle', null]], 0, 'one word that is the name of a command'],
   ['MTEXT 0,0 50,-20\nLine to be removed\n\nCIRCLE 0,0 5\n', [['text', 'Line to be removed', 50], ['circle', null]], 0, 'words that begin with the name of a command'],
 ]) { const h = start(); await script(h, text); same([notes(h), h.host.boxes, h.ask], [want, boxes, ''], what); }
 
 // toolbar buttons: a pause is the person's
 async function button(h, macro, ...person) {
   const { steps } = parseMacro(macro);
+  h.host.open = 60;   // the box is still open when the button goes on
   await playSteps(steps, h.eng, { answered: async () => { h.eng.text(person.shift()); await wait(8); } }); await wait(20);
+  while (h.eng.busy && !h.eng.waiting) await wait(10);
   h.ask = h.eng.running ? h.eng.promptText() : ''; if (h.ask) { h.eng.escape(); await wait(2); }
 }
 for (const [macro, want, boxes, what] of [
@@ -103,8 +108,18 @@ for (const [macro, want, boxes, what] of [
   ['^C^C_LEADER \\\\;Note;;', [['mleader', 'Note', 2]], 0, 'LEADER'],
   ['^C^C_QLEADER \\\\;0;Note;;', [['mleader', 'Note', 2]], 0, 'QLEADER with a width'],
   ['^C^C_QLEADER \\\\;;Note;;', [['mleader', 'Note', 2]], 0, 'QLEADER with Enter for the width'],
+  ['^C^C_MTEXT;\\\\;', [['text', 'typed in the box', 5]], 1, 'an Enter at the end is no word'],
+  ['^C^C_MLEADER;\\\\;', [['mleader', 'typed in the box', 2]], 1, 'the same for MLEADER'],
+  ['^C^C_MTEXT;\\\\\\', [['text', 'typed in the box', 5]], 1, 'a pause is no word'],
+  ['^C^C_MTEXT;\\\\-LAYER;S;0;;', [['text', 'typed in the box', 5]], 1, 'a command after the corners is not written into the text'],
+  ['^C^C_LEADER;\\\\;-LAYER;S;0;;', [['mleader', 'typed in the box', 2]], 1, 'the same for LEADER'],
+  ['^C^C_MTEXT;\\\\Line;;', [['text', 'Line', 5]], 0, 'a word that is the name of a command'],
+  ['^C^C_LE;\\\\;', [['mleader', 'typed in the box', 2]], 1, 'QLEADER with an Enter after the points'],
   ['^C^C_CIRCLE \\5;^C^C_LINE 0,0 1,1;;', [['circle', null], ['line', null]], 0, 'spaces elsewhere are Enter, as before'],
 ]) { const h = start(); await button(h, macro, '0,0', '5,5'); same([notes(h), h.host.boxes, h.ask, h.eng.ahead ?? null], [want, boxes, '', null], 'a button, ' + what); }
+
+{ const h = start(); h.doc.setLayer('Walls', {}); await button(h, '^C^C_MTEXT;\\\\-LAYER;S;Walls;;', '0,0', '5,5'); same([notes(h), h.doc.current.layer, h.ask], [[['text', 'typed in the box', 5]], 'Walls', ''], 'a button waits for the box, and its next command runs then'); }
+{ const h = start(); let stop = false; const { steps } = parseMacro('^C^C_MTEXT;\\\\REGEN;'), at = ['0,0', '5,5']; h.host.open = 200; setTimeout(() => { stop = true; }, 90); same([await playSteps(steps, h.eng, { stopped: () => stop, answered: async () => { h.eng.text(at.shift()); await wait(8); } }), h.eng.running], [false, 'MTEXT'], 'Esc ends that waiting'); await h.eng.done; }
 
 // TCOUNT
 const said = (h) => h.ids.map((id) => h.doc.get(id).s);
@@ -120,6 +135,7 @@ same([TC.countSpec('1,2,3'), TC.countSpec(''), TC.countSpec('5 2')], [null, null
 { const h = start(text(0, 100, 'Title', { h: 50 }), ...[10, 5, 0].flatMap((y) => [text(0, y, 'a'), text(30, y, 'b')])); await run(h, 'TCOUNT', { select: h.ids }, 'Y', '1', 'O'); same(said(h), ['1', '2', '3', '4', '5', '6', '7'], 'a large title does not put the small rows together'); }
 { const h = start(text(0, 0, 'A'), text(9, 0, 'NO', { attdef: { tag: 'NO', prompt: '', def: '' } })); const s = await run(h, 'TCOUNT', { select: h.ids }, 'X', '1', 'P'); same([said(h), s.some((x) => x.startsWith('1 attribute definition stays'))], [['1 A', 'NO'], true], 'attribute definitions are left out'); }
 { const h = start(text(0, 0, 'A'), text(9, 0, 'B')); decimalComma.on = true; await run(h, 'TCOUNT', { select: h.ids }, 'X', '1,5;0,5', 'O'); same(said(h), ['1.5', '2.0'], 'with the decimal comma'); decimalComma.on = false; }
+{ const h = start(text(0, 0, 'A'), text(9, 0, 'B')); decimalComma.on = true; h.host.selection = new Set(h.ids); await button(h, '^C^CTCOUNT;X;\\O;', '1,5;0,5'); same([said(h), h.ask], [['1.5', '2.0'], ''], 'a pause in a button: the person types it with the decimal comma'); decimalComma.on = false; }
 same(TC.countOrder(Array.from({ length: 200000 }, (_, i) => text(i, 0, 'x')), 'X').length, 200000, 'very many texts');
 
 // TORIENT
