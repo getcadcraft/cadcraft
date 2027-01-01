@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * test-cadcraft-oops.mjs — OOPS, BASE, REVERSE (oops-cmd.js), SCALETEXT and JUSTIFYTEXT (scaletext-cmd.js), at the command line and in a LISP
- * routine; and BLOCK in a routine, which leaves no reference.
+ * routine.
  * Usage: node bin/test-cadcraft-oops.mjs        (npm test; or node tests/bin/test-cadcraft-oops.mjs from the clone)
  */
 import fs from 'node:fs';
@@ -69,9 +69,6 @@ const kinds = (h) => h.doc.all().map((e) => e.type);
 { const h = start(line(0, 0, 1, 0), line(0, 1, 1, 1)); await run(h, 'ERASE', { select: [h.ids[0]] }); await run(h, 'ERASE', { select: [h.ids[1]] }); await run(h, 'OOPS'); same([!!h.doc.get(h.ids[0]), !!h.doc.get(h.ids[1])], [false, true], 'only the last ERASE'); }
 { const h = start(line(0, 0, 1, 0)); await run(h, 'ERASE', { select: h.ids }); await run(h, 'NEWLAYOUT'); const n = h.doc.all().length, said = await run(h, 'OOPS'); same([h.doc.space !== h.doc.model, said.at(-1).includes('another sheet'), h.doc.all().length], [true, true, n], 'erased in the model, asked for on a sheet: it says where'); await run(h, 'MODEL'); await run(h, 'OOPS'); same(kinds(h), ['line'], 'and works there'); }
 { const h = start(line(0, 0, 1, 0), line(0, 1, 1, 1)); await run(h, 'BLOCK', 'Door', '0,0', { select: h.ids }); same(kinds(h), ['insert'], '(BLOCK typed by a person leaves a reference)'); await run(h, 'OOPS'); same(kinds(h), ['insert', 'line', 'line'], 'OOPS after BLOCK'); }
-{ const h = start(line(0, 0, 1, 0), line(0, 1, 1, 1)); await lisp(h, '(command "_.-BLOCK" "Door" "0,0" (ssget "_X") "")'); same([kinds(h), !!h.doc.blocks.get('Door'), h.ask], [[], true, ''], 'BLOCK in a routine: the objects go and no reference comes');
-  await lisp(h, '(command "_.-INSERT" "Door" "5,5" 1 1 0)'); same(kinds(h), ['insert'], 'so the routine places it once'); }
-{ const h = start(line(0, 0, 1, 0), line(0, 1, 1, 1)); await lisp(h, '(progn (command "_.-BLOCK" "Door" "0,0" (ssget "_X") "") (command "_.OOPS"))'); same([kinds(h), !!h.doc.blocks.get('Door'), h.ask], [['line', 'line'], true, ''], 'a routine that keeps its objects with OOPS'); }
 
 // BASE and INSBASE
 { const h = start(); h.eng.run('BASE'); await wait(2); same(h.eng.promptText(), 'Enter base point <0,0>:', 'BASE shows the point it has'); h.eng.text('10,20'); await wait(2); same([h.doc.meta.insbase, h.eng.running], [{ x: 10, y: 20 }, null], 'BASE sets it');

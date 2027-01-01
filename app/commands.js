@@ -4118,11 +4118,10 @@ def('BLOCK', ['B', 'BMAKE'], async (c) => {
   if (src.some((e) => e.type === 'insert' && (e.block === name || nests(c.doc, e.block, name)))) { c.print(t('cmd.block.block_cannot_contain_itself')); return; }
   const { entities: plain, attdefs } = splitAttdefs(src);
   keepErased(c.doc, ids);
-  const placed = c.engine.running === 'BLOCK';   // a LISP routine takes the objects as gone and places the block itself, or has OOPS bring them back
   c.doc.change('BLOCK', () => {
     const blk = c.doc.defineBlock({ name, base: P(base), entities: plain, attdefs });
     for (const e of src) c.doc.remove(e.id);
-    if (placed) c.doc.add(ent(c, { type: 'insert', block: name, x: base.x, y: base.y, sx: 1, sy: 1, rot: 0, ...(attdefs.length ? { attrs: defaultAttrs(blk) } : {}) }));
+    c.doc.add(ent(c, { type: 'insert', block: name, x: base.x, y: base.y, sx: 1, sy: 1, rot: 0, ...(attdefs.length ? { attrs: defaultAttrs(blk) } : {}) }));
   });
   if (attdefs.length) c.print(t('cmd.attdef.inblock', { n: attdefs.length }));
   c.engine.lastBlock = name;
