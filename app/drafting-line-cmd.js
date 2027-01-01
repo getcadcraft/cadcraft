@@ -5,7 +5,7 @@
  *
  *   ORTHO   ON / OFF
  *   SNAP    ON / OFF, or a spacing: Grid snap follows the grid, so that is the grid's spacing, and snap comes on
- *   -OSNAP  the running object snaps, by name with commas: END,MID,CEN; NONE or OFF for none. OSNAP in a routine or script asks the same
+ *   -OSNAP  the running object snaps, by name with commas: END,MID,CEN; NONE or OFF for none. OSNAP takes them too in a routine or script
  *   COLOR   the color for new objects: 1-255, a name, r,g,b, #rrggbb, ByLayer or ByBlock
  *   REDRAW  draws the screen again
  *
@@ -15,6 +15,7 @@ import { t } from './i18n.js';
 import { commandRegistry, snapWord } from './commands.js';
 import { installLisp } from './lisp/install.js';
 import { parseColor } from './color-dialog.js';
+import { ACI_NAME_KEYS } from './propcmds.js';
 import { gridOf, gridPatch } from './gridspec.js';
 import { formatLength, unitsOf } from './units.js';
 
@@ -26,18 +27,21 @@ const int = (v) => (v && typeof v === 'object' ? v.i : v);
 export const SNAP_BITS = { end: 1, mid: 2, cen: 4, node: 8, quad: 16, int: 32, ins: 64, perp: 128, tan: 256, near: 512, gcen: 1024 };
 const OFF = 16384;
 
-/** "END,_mid,int" → the OSMODE value, or { bad } with the word that is no object snap. NONE and OFF are 0. */
+/** Snaps other programs have and CadCraft does not: a routine that names one goes on with the rest. */
+const OTHER = /^(ext(ension)?|par(allel)?|app(int|arent)?)$/;
+
+/** "END,_mid,int" → { n: the OSMODE value, left: names of snaps we do not have }, or { bad } with the word that is no object snap. NONE and OFF are 0. */
 export function osnapModes(text) {
   let n = 0;
-  const words = String(text ?? '').split(/[,\s]+/).map((w) => w.replace(/^_/, '').toLowerCase()).filter(Boolean);
+  const left = [], words = String(text ?? '').split(/[,\s]+/).map((w) => w.replace(/^_/, '').toLowerCase()).filter(Boolean);
   for (const w of words) {
-    if (w === 'off') { if (words.length === 1) return 0; return { bad: w }; }
-    const kind = snapWord(w)?.kind;
-    if (kind === 'none' && words.length === 1) return 0;
-    if (!SNAP_BITS[kind]) return { bad: w };
-    n |= SNAP_BITS[kind];
+    const kind = w === 'off' ? 'none' : snapWord(w)?.kind;
+    if (kind === 'none' && words.length === 1) return { n: 0, left };
+    if (OTHER.test(w)) left.push(w.toUpperCase());
+    else if (SNAP_BITS[kind]) n |= SNAP_BITS[kind];
+    else return { bad: w };
   }
-  return n;
+  return { n, left };
 }
 /** OSMODE as names, as -OSNAP takes them: "END,MID", or NONE. */
 export const osnapNames = (n) => (n & OFF ? '' : Object.entries(SNAP_BITS).filter(([, bit]) => n & bit).map(([k]) => k.toUpperCase()).join(',')) || 'NONE';
@@ -63,37 +67,36 @@ def('SNAP', [], async (c) => {
     if (a?.option) { set(a.option === 'ON'); return; }
     const patch = typeof a === 'number' ? gridPatch(doc.meta, { step: a }) : null;
     if (!patch) { c.print(t('draftline.snap.bad')); continue; }
-    if (!g.set || g.step !== a) { doc.change('SNAP', () => doc.setMeta(patch)); c.print(t('draftline.snap.grid', { step: len(a) })); }
+    if (!g.set || g.step !== a) { doc.change('SNAP', () => doc.setMeta(patch)); c.print(t(doc.inModel ? 'draftline.snap.grid' : 'draftline.snap.sheet', { step: len(a) })); }
     set(true);
     return;
   }
 }, { noRepeat: true, keepSelection: true, help: () => t('draftline.snap.help') });
 
-/** -OSNAP, and OSNAP when a routine or a script runs it: the menu would leave those waiting. */
-export async function osnapLine(c) {
-  const cad = cadOf(c.engine);
-  for (;;) {
-    const s = String(await c.string(t('draftline.osnap.ask'), { spaceEnds: true, default: osnapNames(int(cad.getvar('OSMODE'))) }) ?? '').trim();
-    const n = osnapModes(s);
-    if (n?.bad) { c.print(t('draftline.osnap.bad', { word: n.bad })); continue; }
-    cad.setvar('OSMODE', { i: n || OFF | (int(cad.getvar('OSMODE')) & (OFF - 1)) });   // none: off, and the ones that were ticked stay for F3
-    c.print(t('draftline.osnap.now', { list: osnapNames(n) }));
-    return;
-  }
+/** Is the next answer of the routine or script that runs this one for -OSNAP? (engine.ahead: purge-line.js) */
+const snapsAhead = (e) => { const a = e.ahead?.()[0]; return typeof a === 'string' && a.trim() !== '' && !osnapModes(a).bad; };
+
+async function osnapLine(c) {
+  const cad = cadOf(c.engine), now = int(cad.getvar('OSMODE'));
+  const a = await c.keyword(t('draftline.osnap.ask') + ' <' + osnapNames(now) + '>', { none: true, accept: (s) => { const r = osnapModes(s); if (r.bad) c.print(t('draftline.osnap.bad', { word: r.bad })); return r.bad ? null : r; } });
+  const r = a?.value;
+  if (!r) return;   // Enter: as they are
+  for (const word of r.left) c.print(t('draftline.osnap.left', { word }));
+  if (r.n || !r.left.length) cad.setvar('OSMODE', { i: r.n || OFF | (now & (OFF - 1)) });   // none: off, and the ones that were ticked stay for F3
+  c.print(t('draftline.osnap.now', { list: osnapNames(int(cad.getvar('OSMODE'))) }));
 }
-def('-OSNAP', ['-OS'], osnapLine, { noRepeat: true, keepSelection: true, help: () => t('draftline.osnap.help') });
+// `given`: OSNAP (commands.js) opens the menu, but a routine or a script that says which snaps it wants gets those, and no window
+def('-OSNAP', ['-OS'], osnapLine, { given: snapsAhead, noRepeat: true, keepSelection: true, help: () => t('draftline.osnap.help') });
 
 def('COLOR', ['COL', 'COLOUR', '-COLOR', '-COLOUR'], async (c) => {
-  const cad = cadOf(c.engine);
-  for (;;) {
-    const s = String(await c.string(t('draftline.color.ask'), { spaceEnds: true, default: cad.getvar('CECOLOR') }) ?? '').trim().replace(/^_/, '');
-    const v = parseColor(s.replace(/^RGB:/i, ''));
-    if (!v) { c.print(t('draftline.color.bad', { value: s })); continue; }
-    const rgb = typeof v.value === 'string' ? [1, 3, 5].map((i) => parseInt(v.value.slice(i, i + 2), 16)).join(',') : null;
-    cad.setvar('CECOLOR', v.value === null ? 'BYLAYER' : v.value === 0 ? 'BYBLOCK' : rgb ? 'RGB:' + rgb : String(v.value));
-    c.host.setSelection(new Set(c.host.selection));   // the Properties panel shows the new color
-    return;
-  }
+  const cad = cadOf(c.engine), names = Object.fromEntries(ACI_NAME_KEYS.map((k, i) => [i + 1, t(k)]));
+  const take = (only) => (s) => { const v = parseColor(s.replace(/^_/, '').replace(/^RGB:/i, ''), names); if (v && (!only || typeof v.value === 'string')) return v; c.print(t('draftline.color.bad', { value: s })); return null; };
+  let a = await c.keyword(t('draftline.color.ask') + ' <' + cad.getvar('CECOLOR') + '>', { none: true, options: [opt('T', 'Truecolor')], accept: take(false) });
+  if (a?.option === 'T') a = await c.keyword(t('cmd.chprop.rgb'), { none: true, accept: take(true) });
+  if (!a?.value) return;   // Enter: as it is
+  const v = a.value.value, rgb = typeof v === 'string' ? [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)).join(',') : null;
+  cad.setvar('CECOLOR', v === null ? 'BYLAYER' : v === 0 ? 'BYBLOCK' : rgb ? 'RGB:' + rgb : String(v));
+  c.host.setSelection(new Set(c.host.selection));   // the Properties panel shows the new color
 }, { noRepeat: true, keepSelection: true, help: () => t('draftline.color.help') });
 
 def('REDRAW', ['REDRAWALL'], async (c) => { c.host.redraw?.(); }, { noRepeat: true, keepSelection: true, help: () => t('draftline.redraw.help') });

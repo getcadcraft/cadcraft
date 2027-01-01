@@ -1019,6 +1019,7 @@ export function lookup(name) {
   const dashed = raw.replace(/^[_.']+/, '');
   if (dashed.startsWith('-') && COMMANDS.has(dashed)) return COMMANDS.get(dashed);   // s-3253: _.-LAYER
   if (raw === '-PU') return COMMANDS.get('-PURGE');   // MW.1255: PU's dashed form asks nothing, unlike PU
+  if (dashed === '-OS') return COMMANDS.get('-OSNAP');
   const u = raw.replace(/^[_.'-]+/, '');
   return COMMANDS.get(u) || COMMANDS.get(ALIASES.get(u));
 }
@@ -5003,8 +5004,8 @@ def('SHORTCUTS', ['KEYS'], async (c) => {
 
 // ---- OSNAP / DDOSNAP / SHORTCUTMENU: the object snap menu by name (desktop report 2026-11-05) ----
 def('OSNAP', ['DDOSNAP', 'OSNAPSETTINGS', 'SHORTCUTMENU'], async (c) => {
-  const line = (c.engine.running !== 'OSNAP' && !c.engine.inView) || c.engine.scripted > 0 ? COMMANDS.get('-OSNAP') : null;   // a LISP routine or a script: the menu would leave it waiting
-  if (line) return line.fn(c);
+  const line = COMMANDS.get('-OSNAP');
+  if (line?.given?.(c.engine)) return line.fn(c);   // drafting-line-cmd.js
   if (!c.host.openSnapKinds) { c.print(t('cmd.osnap.browser')); return; }
   c.host.openSnapKinds();
 }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.osnap.help' });

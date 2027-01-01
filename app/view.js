@@ -1792,12 +1792,19 @@ export class View {
   ucsAngle() { const u = this.doc.inModel && this.spaceLayout == null ? this.doc.ucs : null; return u ? u.ang : 0; }
   ucsOrigin() { const u = this.doc.inModel && this.spaceLayout == null ? this.doc.ucs : null; return u ? { x: u.x, y: u.y } : { x: 0, y: 0 }; }
 
+  /** GRID: spacing and every-Nth-line of the drawing's own (gridspec.js); a sheet has none. */
+  ownGrid() { return this.doc.inModel && this.spaceLayout == null ? gridOf(this.doc.meta) : { set: false }; }
+  /** The distance between grid lines at this zoom, also while the grid is hidden: Grid snap goes by it. */
+  get gridStep() {
+    const own = this.ownGrid();
+    if (own.set) return own.step;
+    const target = 14 / this.zoom, p10 = Math.pow(10, Math.floor(Math.log10(target)));
+    return [1, 2, 5, 10].map((k) => k * p10).find((s) => s >= target);
+  }
+
   drawGrid(ctx) {
     // spacing: a power of ten (×1, ×2, ×5) at least 14 px apart; lines along the UCS axes (DR.8)
-    const own = this.doc.inModel && this.spaceLayout == null ? gridOf(this.doc.meta) : { set: false };   // GRID: spacing and every-Nth-line of the drawing's own (gridspec.js)
-    const target = 14 / this.zoom;
-    const p10 = Math.pow(10, Math.floor(Math.log10(target)));
-    const step = own.set ? own.step : [1, 2, 5, 10].map((k) => k * p10).find((s) => s >= target);
+    const own = this.ownGrid(), step = this.gridStep;
     const major = step * (own.set ? own.major : 5);
     const tooDense = own.set && step * this.zoom < MIN_PX;   // the grid's own spacing at this zoom: lines closer than a few pixels are not drawn
     const a = this.ucsAngle(), o = this.ucsOrigin(), ca = Math.cos(a), sa = Math.sin(a);
@@ -1847,7 +1854,6 @@ export class View {
       ctx.closePath(); ctx.stroke();
       ctx.restore();
     }
-    this.gridStep = step;
   }
 
   /** PLAN2D.7 part 4: a small circle with a cross at the world origin (0,0), in the ink colour, kept the same size on screen. */

@@ -47,6 +47,7 @@ export default {"format":"cadcraft-option-catalog","version":1,"commands": {
 "CIRCLE":[["3P","3P"], ["2P","2P"], ["T","Ttr (tan tan radius)"], ["D","Diameter"]],
 "CLEANUP":[["G","Gap"], ["A","Angle"], ["K","Kinds"], ["F","Fixall"]],
 "CLIPMASK":[["M","Make"], ["R","Release"], ["E","Edit contents"], ["D","Done"], ["S","Show shape"], ["H","Hide shape"], ["T","Topmost"], ["P","Pick shape"]],
+"COLOR":[["T","Truecolor"]],
 "COMMANDLINE":[["D","Docked at the bottom"], ["F","Floating"], ["O","One line"], ["L","History lines shown"], ["H","Command history (F2)"]],
 "CONIC":[["R","Rho"]],
 "CONSTRAINTBAR":[["S","Showall"], ["H","Hideall"]],

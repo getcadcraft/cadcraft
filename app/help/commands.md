@@ -609,8 +609,8 @@ Drafting settings at the command line, as scripts and LISP routines give them. T
 
 - {{cmd:ORTHO}}: `ON` or `OFF` ({{key:F8}}).
 - {{cmd:SNAP}}: `ON` or `OFF` for {{ui:Grid snap}} ({{key:F9}}), or a spacing. Grid snap follows the grid, so the grid gets that spacing too.
-- `-OSNAP`: the running object snaps with commas, such as `END,MID,INT`; `NONE` turns them off. {{cmd:OSNAP}} opens the menu, and in a routine or a script it asks the same.
-- {{cmd:COLOR}}: the color new objects get: `1` to `255`, a name such as `red`, `r,g,b`, `ByLayer` or `ByBlock`.
+- `-OSNAP`: the running object snaps with commas, such as `END,MID,INT`; `NONE` turns them off. {{cmd:OSNAP}} opens the menu; a routine or a script can give it the same names instead.
+- {{cmd:COLOR}}: the color new objects get: `1` to `255`, a name such as `red`, `r,g,b`, `ByLayer` or `ByBlock`. `T` asks for `r,g,b`.
 - {{cmd:REDRAW}} draws the screen again.
 
 {{cmd:ORTHO}}, {{cmd:SNAP}}, `-OSNAP` and {{cmd:REDRAW}} also work inside another command with an apostrophe: `'ORTHO`.
