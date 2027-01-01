@@ -1725,9 +1725,9 @@ def('-STYLE', [], (c) => textStyleLine(c), { noRepeat: true, keepSelection: true
 
 const MTEXT_JUST = { TL: ['left', 'top'], TC: ['center', 'top'], TR: ['right', 'top'], ML: ['left', 'middle'], MC: ['center', 'middle'], MR: ['right', 'middle'], BL: ['left', 'bottom'], BC: ['center', 'bottom'], BR: ['right', 'bottom'] };
 
-/** The text's words: the host's in-place editor, or lines typed at the command line (an empty line ends). → patch | null */
+/** The text's words: the host's in-place editor, or lines typed at the command line (an empty line ends), as a routine or script with more to give does. → patch | null */
 async function textWords(c, e) {
-  if (c.host.editText) return c.host.editText(e);
+  if (c.host.editText && !c.engine.ahead?.().length) return c.host.editText(e);
   const lines = [];
   for (;;) {
     const line = await c.string(lines.length ? t('cmd.mtext.more') : t('cmd.mtext.enter'), { raw: true });

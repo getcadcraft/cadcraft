@@ -292,6 +292,7 @@ import './wipeout-cmd.js';   // WIPEOUT (0.14 MW.337): wipeouts hide what is und
 import './tcircle-cmd.js';   // TCIRCLE (0.14 MW.163)
 import './donut-cmd.js';   // DONUT, SOLID
 import './oops-cmd.js';   // OOPS, BASE, REVERSE
+import './text-count-cmd.js';   // TCOUNT, TORIENT
 import './scaletext-cmd.js';   // SCALETEXT, JUSTIFYTEXT
 import './layer-object-cmd.js';   // LAYCUR, LAYLCK, LAYULK, SETBYLAYER, LAYERP
 import './drafting-line-cmd.js';   // ORTHO, SNAP, -OSNAP, COLOR, REDRAW
