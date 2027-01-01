@@ -105,7 +105,7 @@ export function install3d(def, opt, lookup) {
       const v = await c.string(t('cmd3d.select_in_3d', { what }), { raw: true, ws: 'tool' });
       if (v && v.done3d) continue;
       if (!String(v ?? '').trim()) break;
-      if (String(v).trim().toUpperCase() === 'ALL') { c.print(ws.selectAll() + ' found'); all = true; continue; }
+      if (/^_?ALL$/i.test(String(v).trim())) { c.print(ws.selectAll() + ' found'); all = true; continue; }
     }
     if (!ws.th.sel.length) { c.print(t('cmd3d.nothing_selected')); return false; }
     return all ? 'all' : true;
