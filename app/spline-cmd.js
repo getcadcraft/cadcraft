@@ -287,13 +287,7 @@ export function curvePoly(e, kind, perSpan = 8) {
 export function decurvePoly(e) { if (!e.frame) return e; const out = { ...e, pts: e.frame.map((p) => ({ ...p })) }; delete out.frame; delete out.curve; return out; }
 export function reversePoly(e) {
   const n = e.pts.length;
-  const pts = e.pts.slice().reverse().map((p, j) => {   // a segment's bulge and widths are kept with its first point
-    const seg = e.closed ? e.pts[(n - 2 - j + n) % n] : j < n - 1 ? e.pts[n - 2 - j] : null, o = { ...p, b: -(seg?.b || 0) || 0 };
-    delete o.sw; delete o.ew;
-    if (seg?.ew !== undefined) o.sw = seg.ew;
-    if (seg?.sw !== undefined) o.ew = seg.sw;
-    return o;
-  });
+  const pts = e.pts.slice().reverse().map((p, j) => ({ ...p, b: e.closed ? -(e.pts[(n - 2 - j + n) % n].b || 0) : (j < n - 1 ? -(e.pts[n - 2 - j].b || 0) : 0) }));
   const out = { ...e, pts };
   if (e.frame) out.frame = e.frame.slice().reverse().map((p) => ({ ...p }));
   return out;
