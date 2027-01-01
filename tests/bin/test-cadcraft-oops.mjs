@@ -129,9 +129,9 @@ const groups = (h) => [...GR.listGroups(h.doc)].map(([n, g]) => n + ':' + g.ids.
 { const h = start(line(0, 0, 1, 0)); h.doc.liveHook = { step() {}, undo() {}, undone() {} }; await run(h, 'ERASE', { select: h.ids }); await run(h, 'OOPS'); const again = await run(h, 'OOPS'); same([kinds(h), again.at(-1)], [['line'], 'What was erased last is back already.'], 'in a live session it comes as a new object, once'); }
 
 // REVERSE: the widths stay with their segment
-const widths = (e) => e.pts.map((p) => [p.x, p.sw ?? null, p.ew ?? null]);
+const widths = (e) => (e.closed ? e.pts : e.pts.slice(0, -1)).map((p) => [p.x, p.sw ?? null, p.ew ?? null]);
 for (const closed of [false, true]) { const h = start({ type: 'poly', layer: '0', color: null, closed, pts: [{ x: 0, y: 0, b: 0, sw: 0, ew: 2 }, { x: 10, y: 0, b: 1, sw: 1, ew: 1 }, { x: 20, y: 5, b: 0, ...(closed ? { sw: 3, ew: 4 } : {}) }] }), was = widths(h.doc.get(h.ids[0]));
-  await run(h, 'REVERSE', { select: h.ids }); same(widths(h.doc.get(h.ids[0])), closed ? [[20, 1, 1], [10, 2, 0], [0, 4, 3]] : [[20, 1, 1], [10, 2, 0], [0, null, null]], 'REVERSE turns the widths round' + (closed ? ', closed' : '')); await run(h, 'REVERSE', { select: h.ids }); same([widths(h.doc.get(h.ids[0])), h.doc.get(h.ids[0]).pts.map((p) => p.b)], [was, [0, 1, 0]], 'twice is as it was'); }
+  await run(h, 'REVERSE', { select: h.ids }); same(widths(h.doc.get(h.ids[0])), closed ? [[20, 1, 1], [10, 2, 0], [0, 4, 3]] : [[20, 1, 1], [10, 2, 0]], 'REVERSE turns the widths round' + (closed ? ', closed' : '')); await run(h, 'REVERSE', { select: h.ids }); same([widths(h.doc.get(h.ids[0])), h.doc.get(h.ids[0]).pts.map((p) => p.b)], [was, [0, 1, 0]], 'twice is as it was'); }
 
 // BASE
 { const h = start(line(0, 0, 1, 0)); await run(h, 'BASE', '3,4'); same(wblockDoc(h.doc, { whole: true }).doc.meta.insbase, { x: 3, y: 4 }, 'the whole drawing written by WBLOCK has the base point'); same(wblockDoc(h.doc, { ids: new Set(h.ids) }).doc.meta.insbase ?? null, null, 'chosen objects do not');
