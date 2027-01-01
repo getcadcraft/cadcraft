@@ -17,6 +17,7 @@
 import { limitsOf, limitsPatch } from '../limits.js';   // 0.8 D8.2
 import { isRegistered, registerApp, registered, room, ownOf } from '../xdata.js';   // ORS2.11
 import { propsXdata } from '../dwg-props.js';
+import { UndoOptions } from './undo-options.js';
 import { toPairs, fromPairs, matchFilter, dxfType, layerPairs, blockPairs, ltypePairs, viewPairs, namePairs, I } from './dxflist.js';
 import { lassoHits } from '../lasso.js';
 import { findName as findStyle } from '../textstyles.js';
@@ -28,7 +29,6 @@ import { activeUcs, toWorld as ucsToWorld, toUcs, vecToWorld, vecToUcs } from '.
 import { aciHex } from '../doc.js';   // MW.411: grdraw / grvecs colours
 import { getDrawVar, setDrawVar } from '../drawvars.js';   // s-3261, s-3269
 import { SYSVARS } from '../sysvar-table.js';   // s-3285
-import { UndoOptions } from './undo-options.js';
 import { watchWindows } from '../script-window.js';   // s-3253
 import { bookOf } from '../book-color.js';   // FX.860
 
@@ -298,10 +298,9 @@ export class CadHost {
         const was = asks; asks = null;
         if (was === 'more') { if (this.undoOptions.takeMore(a)) continue; } else {
           const r = this.undoOptions.take(isI(a) ? vnum(a) : a);
-          if (!r) throw new Error(t('lisp.cmd.badinput', { value: describe(a) }));
-          await undo(r.undo || 0);
-          if (r.more) asks = 'more';
-          continue;
+          if (r) { await undo(r.undo || 0); if (r.more) asks = 'more'; continue; }
+          if (typeof a !== 'string' || !this.lookup?.(a.replace(/^[_.']+/, ''))) throw new Error(t('lisp.cmd.badinput', { value: describe(a) }));
+          await undo(1);   // "_.UNDO" "_.LINE" …: one step back, then that command
         }
       }
       if (!this.nested) {
