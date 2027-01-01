@@ -21,6 +21,7 @@ if (!installLisp.ctx) installLisp({ def: Cmd.commandRegistry.add, lookup: Cmd.lo
 await load('layerline-cmd.js');
 const { objectStyle, setObjectStyle } = await load('stb.js');
 const { lastLayerChange } = await load('layer-object-cmd.js');
+const { changeLayers } = await load('layertools.js');
 
 let passed = 0, failed = 0;
 const same = (got, want, what) => { const g = JSON.stringify(got), w = JSON.stringify(want); if (g === w) passed++; else { failed++; console.log(`  FAIL ${what}\n       wanted: ${w}\n       got:    ${g}`); } };
@@ -68,6 +69,8 @@ const layer = (h, n) => h.doc.layers.get(n);
   const again = await run(h, 'LAYULK', { pick: h.ids.a }); same(again.at(-1), 'Layer Walls is not locked.', 'LAYULK on a layer that is not locked says so');
   h.doc.undo(); same(layer(h, 'Walls').locked, true, 'Undo locks it again'); }
 { const h = start(); h.host.selection = new Set([h.ids.b]); await run(h, 'LAYLCK'); same([layer(h, 'Doors').locked, h.ask], [true, ''], 'with one object selected, LAYLCK takes that'); }
+{ const h = start(); layer(h, 'Walls').locked = true; h.host.selection = new Set([h.ids.b]); await run(h, 'LAYULK', { pick: h.ids.a }); same([layer(h, 'Walls').locked, h.ask], [false, ''], 'LAYULK asks when the selected object is on no locked layer');
+  layer(h, 'Walls').locked = true; h.host.selection = new Set([h.ids.a]); await run(h, 'LAYULK'); same([layer(h, 'Walls').locked, h.ask], [false, ''], 'and takes it when it is'); }
 { const h = start(); await run(h, 'LAYLCK', ''); same([h.ask, layer(h, 'Walls').locked], ['', false], 'Enter ends it'); }
 { const h = start(); await lisp(h, '(progn (command "_.LAYLCK" (ssname (ssget "_X" \'((8 . "Walls"))) 0)) (command "_.LAYLCK" (ssname (ssget "_X" \'((8 . "Notes"))) 0)))'); same([layer(h, 'Walls').locked, layer(h, 'Notes').locked, h.ask], [true, true, ''], 'LAYLCK in a routine');
   await lisp(h, '(command "_.LAYULK" (ssname (ssget "_X" \'((8 . "Walls"))) 0))'); same([layer(h, 'Walls').locked, layer(h, 'Notes').locked, h.ask], [false, true, ''], 'LAYULK in a routine, with an object on a locked layer'); }
@@ -86,8 +89,8 @@ function withBlocks() {
   const h = start();
   h.doc.change('x', () => {
     h.doc.defineBlock({ name: 'Inner', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', color: 0, x1: 0, y1: 0, x2: 1, y2: 0 }, { type: 'line', layer: 'Notes', color: 4, x1: 0, y1: 0, x2: 1, y2: 1 }] });
-    h.doc.defineBlock({ name: 'Outer', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', color: 2, x1: 0, y1: 0, x2: 1, y2: 0 }, { type: 'insert', layer: '0', color: null, name: 'Inner', x: 0, y: 0, sx: 1, sy: 1, rot: 0 }] });
-    h.ids.d = h.doc.add({ type: 'insert', layer: 'Doors', color: 6, name: 'Outer', x: 5, y: 5, sx: 1, sy: 1, rot: 0 }).id;
+    h.doc.defineBlock({ name: 'Outer', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', color: 2, x1: 0, y1: 0, x2: 1, y2: 0 }, { type: 'insert', layer: '0', color: null, block: 'Inner', x: 0, y: 0, sx: 1, sy: 1, rot: 0 }] });
+    h.ids.d = h.doc.add({ type: 'insert', layer: 'Doors', color: 6, block: 'Outer', x: 5, y: 5, sx: 1, sy: 1, rot: 0 }).id;
   });
   layer(h, 'Notes').locked = true;
   return h;
@@ -98,6 +101,12 @@ const inside = (h) => ['Outer', 'Inner'].map((n) => h.doc.blocks.get(n).entities
   h.doc.undo(); same([h.doc.get(h.ids.d).color, inside(h)], [6, before], 'one Undo brings it all back'); }
 { const h = withBlocks(); await run(h, 'SETBYLAYER', { select: [h.ids.d] }, 'N', 'Y'); same(inside(h), [[null, null], [0, 4]], 'ByBlock No counts in the blocks too'); }
 { const h = start(); styled(h, h.ids.a, { color: 2 }); await lisp(h, '(command "_.SETBYLAYER" (ssget "_X") "" "_Y" "_Y")'); same(own(h.doc.get(h.ids.a))[0], null, 'SETBYLAYER in a routine'); }
+{ const h = withBlocks(); await lisp(h, '(command "_.SETBYLAYER" (ssget "_X") "" "_Y" "_Y")'); same([inside(h), h.ask, h.said.some((s) => /Unknown command/.test(s))], [[[null, null], [null, 4]], '', false], 'a routine answers the question about the blocks'); }
+{ // a dynamic block: its copy shows the first of two lines; the definition shows the second
+  const h = start(), L = (y, color) => ({ type: 'line', layer: '0', color, x1: 0, y1: y, x2: 1, y2: y }), cols = (n) => { const b = h.doc.blocks.get(n); return [b.entities.map((e) => e.color), b.dyn.all.flat().map((e) => e.color)]; };
+  h.doc.change('x', () => { h.doc.defineBlock({ name: 'Gate', base: { x: 0, y: 0 }, entities: [L(1, 3)], dyn: { def: true, all: [[L(0, 2)], [L(1, 3)]], shown: [false, true], ad: [], h: [] } });
+    h.doc.defineBlock({ name: '*U1', base: { x: 0, y: 0 }, entities: [L(0, 2)], dyn: { of: 'Gate', all: [[L(0, 2)], [L(1, 3)]], shown: [true, false], ad: [], h: [] } }); h.ids.d = h.doc.add({ type: 'insert', layer: '0', color: null, block: '*U1', x: 5, y: 5, sx: 1, sy: 1, rot: 0 }).id; });
+  await run(h, 'SETBYLAYER', { select: [h.ids.d] }, 'Y', 'Y'); same([cols('*U1'), cols('Gate')], [[[null], [null, null]], [[null], [null, null]]], 'a dynamic block: the states that are not shown, and the block it was made from, too'); }
 
 { const h = start(); styled(h, h.ids.a, setObjectStyle({}, 'Half tone')); same(objectStyle(h.doc.get(h.ids.a)), 'Half tone', '(a named plot style)'); await run(h, 'SETBYLAYER', { select: [h.ids.a] }, ''); same(objectStyle(h.doc.get(h.ids.a)), '', 'a named plot style goes too'); }
 
@@ -116,6 +125,15 @@ const look = (h) => ['Walls', 'Doors', 'Notes'].map((n) => { const l = layer(h, 
 { const h = start(); await run(h, 'LAYISO', { select: [h.ids.a] }); same(look(h), ['1', '3 off', '5 off'], '(LAYISO)'); await run(h, 'LAYERP'); same([look(h), h.doc.current.layer], [['1', '3', '5'], '0'], 'LAYERP after LAYISO'); const said = await run(h, 'LAYUNISO'); same([look(h), h.doc.current.layer, said.at(-1).includes('LAYISO')], [['1', '3', '5'], '0', true], 'LAYUNISO has nothing left to do then'); }
 { const h = start(); await lisp(h, '(progn (command "_.-LAYER" "_C" "4" "Walls" "_LO" "Doors" "") (command "_.LINE" "0,0" "1,1" "") (command "_.LAYERP"))'); same([look(h), h.doc.all().length, h.ask], [['1', '3', '5'], 4, ''], 'LAYERP in a routine takes the whole -LAYER back');
   await run(h, 'LAYERP'); same(look(h), ['1', '3', '5'], 'and nothing is left of that routine to take back'); }
+{ const h = start(); h.doc.setLayer('Walls', { color: 30 }); h.doc.change('x', () => h.doc.remove(h.ids.a)); await run(h, 'LAYDEL', 'N', 'Walls', '', 'Y'); if (layer(h, 'Walls')) changeLayers(h.doc, 'x', (s) => { s.list = s.list.filter((l) => l.name !== 'Walls'); });
+  h.doc.setLayer('Walls', { color: 7 }); same(layer(h, 'Walls').color, 7, '(a new layer Walls)'); await run(h, 'LAYERP'); same(layer(h, 'Walls').color, 7, 'a new layer with the name of a deleted one does not get its settings'); }
+{ const h = start(); await run(h, 'LAYISO', { select: [h.ids.a] }); await run(h, 'LAYERP'); h.doc.undo(); same(look(h), ['1', '3 off', '5 off'], '(LAYISO, LAYERP, Undo)'); await run(h, 'LAYUNISO'); same(look(h), ['1', '3', '5'], 'LAYUNISO still knows what LAYISO did'); }
+// in a live session Undo and other people change the layers without a step in this list
+const other = (h, name, o) => Object.assign(layer(h, name), o);
+{ const h = start(); h.doc.setLayer('Walls', { color: 31 }); other(h, 'Walls', { color: 1 }); other(h, 'Walls', { color: 90 }); await run(h, 'LAYERP'); same(look(h), ['90', '3', '5'], 'undone here, then colored by someone else: their color stays'); }
+{ const h = start(); h.doc.setLayer('Walls', { color: 31, on: false }); other(h, 'Walls', { color: 90 }); await run(h, 'LAYERP'); same(look(h), ['90', '3', '5'], 'colored by someone else since: their color stays, and the rest goes back'); }
+{ const h = start(); h.doc.setLayer('Walls', { color: 31 }); await run(h, 'LAYERP'); same(look(h), ['1', '3', '5'], '(LAYERP)'); other(h, 'Walls', { color: 31 }); await run(h, 'LAYERP'); same(look(h), ['1', '3', '5'], 'LAYERP, Undo and LAYERP again'); }
+{ const h = start(); h.doc.setLayer('Walls', { color: 31 }); h.doc.setLayer('Walls', { color: 40 }); other(h, 'Walls', { color: 31 }); await run(h, 'LAYERP'); same(look(h), ['1', '3', '5'], 'the last change was undone: the one before it goes back'); }
 
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

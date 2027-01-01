@@ -1947,14 +1947,18 @@ def('TEXTEDIT', ['ED', 'DDEDIT'], async (c) => {
 
 // ---- modify ----
 
-/** OOPS brings these back (oops-cmd.js). Call it before they are removed. */
-const keepErased = (doc, ids) => { const list = [...ids].map((id) => doc.get(id)).filter(Boolean); if (list.length) doc.erased = { map: doc.space, list }; };
+/** A change that erases: what it takes away, also what goes with the objects themselves, is kept for OOPS (oops-cmd.js). */
+function erasing(doc, label, fn) {
+  const last = doc.undoStack[doc.undoStack.length - 1], map = doc.space, out = doc.change(label, fn), step = doc.undoStack[doc.undoStack.length - 1];
+  const gone = step && step !== last ? step.ops.filter((op) => op.map === map && op.before && !op.after && !map.has(op.id)) : [];
+  if (gone.length) doc.erased = { map, gone };
+  return out;
+}
 
 def('ERASE', ['E', 'DELETE'], async (c) => {
   const ids = await c.select();
   if (!ids.size) return;
-  keepErased(c.doc, ids);
-  c.doc.change('ERASE', () => { for (const id of ids) c.doc.remove(id); });
+  erasing(c.doc, 'ERASE', () => { for (const id of ids) c.doc.remove(id); });
   c.host.setSelection(new Set());
   c.print(ids.size + ' erased');
 }, { helpKey: 'cmd.erase.remove_objects' });
@@ -4117,8 +4121,7 @@ def('BLOCK', ['B', 'BMAKE'], async (c) => {
   if (src.some((e) => e.type === 'viewport')) { c.print(t('cmd.block.viewport_cannot_go_block')); return; }
   if (src.some((e) => e.type === 'insert' && (e.block === name || nests(c.doc, e.block, name)))) { c.print(t('cmd.block.block_cannot_contain_itself')); return; }
   const { entities: plain, attdefs } = splitAttdefs(src);
-  keepErased(c.doc, ids);
-  c.doc.change('BLOCK', () => {
+  erasing(c.doc, 'BLOCK', () => {
     const blk = c.doc.defineBlock({ name, base: P(base), entities: plain, attdefs });
     for (const e of src) c.doc.remove(e.id);
     c.doc.add(ent(c, { type: 'insert', block: name, x: base.x, y: base.y, sx: 1, sy: 1, rot: 0, ...(attdefs.length ? { attrs: defaultAttrs(blk) } : {}) }));
@@ -4169,8 +4172,7 @@ def('WBLOCK', ['W', '-WBLOCK'], async (c) => {
     const list = [...ids].map((id) => doc.get(id)).filter((e) => e && e.type !== 'viewport');
     const bname = validBlockName(built.doc.meta.name) ? built.doc.meta.name : 'WBLOCK';
     const clash = after === 'C' && doc.blocks.has(bname);
-    keepErased(doc, list.map((e) => e.id));
-    doc.change('WBLOCK', () => {
+    erasing(doc, 'WBLOCK', () => {
       if (after === 'C' && !clash) {
         const { entities: plain, attdefs } = splitAttdefs(list);
         const blk = doc.defineBlock({ name: bname, base: P(base), entities: plain, attdefs });

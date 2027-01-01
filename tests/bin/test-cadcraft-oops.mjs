@@ -23,6 +23,11 @@ await load('oops-cmd.js');
 const ST = await load('scaletext-cmd.js');
 const { installDimAssoc, reassociate, linkCount } = await load('dims-assoc.js');
 const { textCorners } = await load('geom.js');
+const GR = await load('groups.js');
+const SS = await load('selsets.js');
+const PS = await load('groups.js');
+const { addShapeWithFill } = await load('fill.js');
+const { wblockDoc } = await load('wblock.js');
 const Dxf = await load('dxf.js');
 const Dxf2000 = await load('dxf2000.js');
 
@@ -63,12 +68,12 @@ const kinds = (h) => h.doc.all().map((e) => e.type);
   await run(h, 'ERASE', { select: [a, b] }); await run(h, 'CIRCLE', '5,5', '1'); const said = await run(h, 'OOPS');
   same([!!h.doc.get(a), !!h.doc.get(b), !!h.doc.get(c), kinds(h).filter((k) => k === 'circle').length, said.at(-1)], [true, true, true, 1, '2 objects are back.'], 'OOPS brings the erased objects back and keeps the circle drawn since');
   same(JSON.stringify(h.doc.get(a)), was, 'each as it was, with its own id');
-  const again = await run(h, 'OOPS'); same([again.at(-1).startsWith('Nothing to bring back'), h.doc.all().length], [true, 4], 'a second OOPS has nothing left');
+  const again = await run(h, 'OOPS'); same([again.at(-1), h.doc.all().length], ['What was erased last is back already.', 4], 'a second OOPS has nothing left');
   h.doc.undo(); same([!!h.doc.get(a), h.doc.all().length], [false, 2], 'OOPS is one undo step'); h.doc.redo(); same([!!h.doc.get(a), h.doc.all().length], [true, 4], 'and Redo does it again'); }
 { const h = start(line(0, 0, 1, 0)); await run(h, 'ERASE', { select: h.ids }); h.doc.undo(); const said = await run(h, 'OOPS'); same([said.at(-1), h.doc.all().length], ['What was erased last is back already.', 1], 'after Undo brought them back'); }
 { const h = start(line(0, 0, 1, 0), line(0, 1, 1, 1)); await run(h, 'ERASE', { select: [h.ids[0]] }); await run(h, 'ERASE', { select: [h.ids[1]] }); await run(h, 'OOPS'); same([!!h.doc.get(h.ids[0]), !!h.doc.get(h.ids[1])], [false, true], 'only the last ERASE'); }
 { const h = start(line(0, 0, 1, 0)); await run(h, 'ERASE', { select: h.ids }); await run(h, 'NEWLAYOUT'); const n = h.doc.all().length, said = await run(h, 'OOPS'); same([h.doc.space !== h.doc.model, said.at(-1).includes('another sheet'), h.doc.all().length], [true, true, n], 'erased in the model, asked for on a sheet: it says where'); await run(h, 'MODEL'); await run(h, 'OOPS'); same(kinds(h), ['line'], 'and works there'); }
-{ const h = start(line(0, 0, 1, 0), line(0, 1, 1, 1)); await run(h, 'BLOCK', 'Door', '0,0', { select: h.ids }); same(kinds(h), ['insert'], '(BLOCK typed by a person leaves a reference)'); await run(h, 'OOPS'); same(kinds(h), ['insert', 'line', 'line'], 'OOPS after BLOCK'); }
+{ const h = start(line(0, 0, 1, 0), line(0, 1, 1, 1)); await run(h, 'BLOCK', 'Door', '0,0', { select: h.ids }); same(kinds(h), ['insert'], '(BLOCK typed by a person leaves a reference)'); await run(h, 'OOPS'); same(kinds(h), ['line', 'line', 'insert'], 'OOPS after BLOCK'); }
 
 // BASE and INSBASE
 { const h = start(); h.eng.run('BASE'); await wait(2); same(h.eng.promptText(), 'Enter base point <0,0>:', 'BASE shows the point it has'); h.eng.text('10,20'); await wait(2); same([h.doc.meta.insbase, h.eng.running], [{ x: 10, y: 20 }, null], 'BASE sets it');
@@ -108,6 +113,29 @@ for (const key of ['L', 'C', 'M', 'R', 'TL', 'TC', 'TR', 'ML', 'MC', 'MR', 'BL',
 }
 { const h = start(text(0, 0, 'Word')); await run(h, 'JUSTIFYTEXT', { select: h.ids }, 'R'); const e = h.doc.get(h.ids[0]); same([e.ha, e.va, e.x > 1, R(e.y)], ['right', 'baseline', true, 0], 'the insertion point goes to the right end'); await lisp(h, '(command "_.JUSTIFYTEXT" (ssget "_X") "" "_TC")'); same([h.doc.get(h.ids[0]).ha, h.doc.get(h.ids[0]).va, h.ask], ['center', 'top', ''], 'JUSTIFYTEXT in a routine'); }
 same([ST.rejustify(text(0, 0, 'a\nb', { va: 'bottom' }), 'L').va, ST.rejustify(text(0, 0, 'a'), 'L')?.va], ['top', 'baseline'], 'Left is the top of a paragraph and the baseline of a line');
+
+// what comes back with the objects
+const groups = (h) => [...GR.listGroups(h.doc)].map(([n, g]) => n + ':' + g.ids.length);
+{ const h = start(line(0, 0, 1, 0), line(0, 1, 1, 1), line(0, 2, 1, 2)); h.doc.change('x', () => { GR.makeGroup(h.doc, 'G1', h.ids); }); h.doc.change('x', () => { SS.saveSet(h.doc, 'MySet', [h.ids[1]]); });
+  PS.setPickStyle(0); await run(h, 'ERASE', { select: [h.ids[1], h.ids[2]] }); same(groups(h), ['G1:1'], '(two of three are erased)'); await run(h, 'OOPS'); same([groups(h), SS.findSet(h.doc, 'MySet')?.ids], [['G1:3'], [h.ids[1]]], 'OOPS: the objects are in their group and their selection set again');
+  same(h.doc.all().map((e) => e.id), h.ids, 'and where they were in the draw order'); h.doc.undo(); h.doc.redo(); same(h.doc.all().map((e) => e.id), h.ids, 'after Undo and Redo too');
+  await run(h, 'COPY', { select: [...h.ids] }, '0,0', '9,0', ''); same(groups(h), ['G1:3', '*A1:3'], 'a copy of the group is a group of its own, as before'); PS.setPickStyle(1); }
+{ const h = start(line(0, 0, 1, 0)); await run(h, 'ERASE', { select: h.ids }); await run(h, 'CIRCLE', '5,5', '1'); await run(h, 'OOPS'); same(kinds(h), ['line', 'circle'], 'the only object of a drawing comes back under what was drawn since'); }
+{ const h = start(); let shape; h.doc.change('x', () => { shape = addShapeWithFill(h.doc, { type: 'poly', layer: '0', color: null, closed: true, pts: [[0, 0], [9, 0], [9, 9], [0, 9]].map(([x, y]) => ({ x, y, b: 0 })) }, { kind: 'solid', color: 1 }); }); same(kinds(h), ['poly', 'hatch'], '(a shape with its fill)');
+  await run(h, 'ERASE', { select: [shape.id] }); same(kinds(h), [], '(the fill goes with its shape)'); await run(h, 'OOPS'); same(kinds(h), ['poly', 'hatch'], 'OOPS brings the fill back too'); }
+{ const h = start(line(0, 0, 1, 0)); h.doc.change('x', () => { h.doc.defineBlock({ name: 'Door', base: { x: 0, y: 0 }, entities: [line(0, 0, 1, 0)] }); h.ids.push(h.doc.add({ type: 'insert', layer: '0', color: null, block: 'Door', x: 0, y: 0, sx: 1, sy: 1, rot: 0 }).id); });
+  await run(h, 'ERASE', { select: [...h.ids] }); h.doc.change('x', () => h.doc.removeBlock('Door')); const said = await run(h, 'OOPS'); same([kinds(h), said.slice(-2)], [['line'], ['1 block reference stays away: its block is no longer in the drawing.', '1 object is back.']], 'a reference whose block was purged stays away'); }
+{ const h = start(line(0, 0, 1, 0)); await run(h, 'ERASE', { select: h.ids }); await run(h, 'OOPS'); h.doc.undo(); const said = await run(h, 'OOPS'); same([said.at(-1), kinds(h)], ['1 object is back.', ['line']], 'OOPS, Undo, OOPS'); }
+{ const h = start(line(0, 0, 1, 0)); h.doc.liveHook = { step() {}, undo() {}, undone() {} }; await run(h, 'ERASE', { select: h.ids }); await run(h, 'OOPS'); const again = await run(h, 'OOPS'); same([kinds(h), again.at(-1)], [['line'], 'What was erased last is back already.'], 'in a live session it comes as a new object, once'); }
+
+// REVERSE: the widths stay with their segment
+const widths = (e) => e.pts.map((p) => [p.x, p.sw ?? null, p.ew ?? null]);
+for (const closed of [false, true]) { const h = start({ type: 'poly', layer: '0', color: null, closed, pts: [{ x: 0, y: 0, b: 0, sw: 0, ew: 2 }, { x: 10, y: 0, b: 1, sw: 1, ew: 1 }, { x: 20, y: 5, b: 0, ...(closed ? { sw: 3, ew: 4 } : {}) }] }), was = widths(h.doc.get(h.ids[0]));
+  await run(h, 'REVERSE', { select: h.ids }); same(widths(h.doc.get(h.ids[0])), closed ? [[20, 1, 1], [10, 2, 0], [0, 4, 3]] : [[20, 1, 1], [10, 2, 0], [0, null, null]], 'REVERSE turns the widths round' + (closed ? ', closed' : '')); await run(h, 'REVERSE', { select: h.ids }); same([widths(h.doc.get(h.ids[0])), h.doc.get(h.ids[0]).pts.map((p) => p.b)], [was, [0, 1, 0]], 'twice is as it was'); }
+
+// BASE
+{ const h = start(line(0, 0, 1, 0)); await run(h, 'BASE', '3,4'); same(wblockDoc(h.doc, { whole: true }).doc.meta.insbase, { x: 3, y: 4 }, 'the whole drawing written by WBLOCK has the base point'); same(wblockDoc(h.doc, { ids: new Set(h.ids) }).doc.meta.insbase ?? null, null, 'chosen objects do not');
+  await run(h, 'NEWLAYOUT'); const said = await run(h, 'BASE'); same([h.doc.meta.insbase, said.at(-1)], [{ x: 3, y: 4 }, 'The base point belongs to the model. Go there first, then type BASE.'], 'not on a sheet'); await lisp(h, '(command "_.BASE" "7,7,0")'); same([h.doc.meta.insbase, h.said.some((s) => /Unknown command/.test(s))], [{ x: 3, y: 4 }, false], 'nor in a routine'); }
 
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

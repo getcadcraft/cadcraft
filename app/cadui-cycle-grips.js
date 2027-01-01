@@ -22,11 +22,13 @@ import { typeName } from './doc.js';
 export function mountCadCycleGrips(ctx) {
   const { CS, ui, settings, doc, view, dismissGhost, wantsPoint, canSelectNow, pointFor, updateCursorMode, refreshCursor, dynPoint, suggest, submit, status, host, engine, scheduleProps, focusCommandLine } = ctx;
 
+  const strict = () => (engine.waiting?.opts?.locked ? 'locked' : engine.busy);   // ORS.28: a command picks nothing on a locked layer, but for one that asks for it (LAYULK)
+
   // ---- Tab cycles through overlapping objects under the pointer (AutoCAD's selection cycling) ----
   function cycleTab() {
     if (!CS.lastRaw || wantsPoint() || view.state.box || !(canSelectNow() || engine.expects === 'entity')) return false;
-    let ids = CS.cycle ? CS.cycle.ids : view.pickAll(CS.lastRaw, undefined, engine.busy);   // ORS.28
-    if (!CS.cycle) { const first = view.pick(CS.lastRaw, undefined, engine.busy); ids = [first, ...ids.filter((id) => id !== first)].filter(Boolean); }   // start from what is highlighted now
+    let ids = CS.cycle ? CS.cycle.ids : view.pickAll(CS.lastRaw, undefined, strict());
+    if (!CS.cycle) { const first = view.pick(CS.lastRaw, undefined, strict()); ids = [first, ...ids.filter((id) => id !== first)].filter(Boolean); }   // start from what is highlighted now
     if (ids.length < 2) return false;
     CS.cycle = CS.cycle ? { ...CS.cycle, i: (CS.cycle.i + 1) % ids.length } : { at: CS.lastRaw, ids, i: 1 };
     const e = doc.get(ids[CS.cycle.i]);
@@ -39,7 +41,7 @@ export function mountCadCycleGrips(ctx) {
    * one is picked as if Tab had stopped on it. → true when the list was opened (the click is finished from the list). */
   function cycleListAt(raw) {
     if (settings.cycleList !== 'list' || CS.cycle || host.shift || CS.cycleBox) return false;
-    const ids = view.pickAll(raw, undefined, engine.busy);
+    const ids = view.pickAll(raw, undefined, strict());
     if (ids.length < 2) return false;
     const items = cycleItems(doc, ids, (e) => typeName(e));
     CS.cycleBox = showCycleList({

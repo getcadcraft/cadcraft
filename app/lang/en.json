@@ -4234,9 +4234,14 @@
     "one": "{n} object is back.",
     "other": "{n} objects are back."
   },
-  "oops.none": "Nothing to bring back: nothing was erased in this drawing since it was opened, or it is back already.",
+  "oops.none": "Nothing to bring back: nothing was erased in this drawing since it was opened.",
   "oops.here": "What was erased last is back already.",
   "oops.elsewhere": "What was erased last was on another sheet or in the model. Go there first, then type OOPS.",
+  "oops.noblock": {
+    "one": "{n} block reference stays away: its block is no longer in the drawing.",
+    "other": "{n} block references stay away: their blocks are no longer in the drawing."
+  },
+  "base.sheet": "The base point belongs to the model. Go there first, then type BASE.",
   "base.help": "Set the drawing's base point: the point that goes to the insertion point when this drawing is put into another one",
   "base.ask": "Enter base point",
   "reverse.help": "Turn lines, polylines and splines round, so their first point becomes the last",

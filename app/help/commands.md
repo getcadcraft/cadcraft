@@ -232,7 +232,7 @@ Aliases: `MT`, `T`; or {{ui:Paragraph}} in the toolbar. Paragraph text that wrap
 
 ### OOPS
 
-Brings back what the last {{cmd:ERASE}}, {{cmd:BLOCK}} or {{cmd:WBLOCK}} took away, and keeps everything you did since ({{cmd:UNDO}} would take that back too). It works once for each erase, in the space the objects were erased from, until you close the drawing. Solids of the 3D tab are not included.
+Brings back what the last {{cmd:ERASE}}, {{cmd:BLOCK}} or {{cmd:WBLOCK}} took away, and keeps everything you did since ({{cmd:UNDO}} would take that back too). Groups, fills and the draw order come back too; constraints do not. It brings back the last erase only, in the space the objects were erased from, until you close the drawing. Solids of the 3D tab are not included.
 
 ### TEXTEDIT
 
@@ -1588,7 +1588,7 @@ Aliases: `SHX`. Your own SHX fonts.
 
 ### BASE
 
-`Enter base point <0,0>`. The point of this drawing that goes to the insertion point when you insert it into another drawing or link it there. Also as the variable `INSBASE`.
+`Enter base point <0,0>`. The point of this drawing that goes to the insertion point when you insert it into another drawing or link it there. Also as the variable `INSBASE`. It belongs to the model: on a sheet it cannot be set.
 
 ### LIMITS
 
