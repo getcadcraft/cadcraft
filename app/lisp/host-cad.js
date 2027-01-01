@@ -29,6 +29,7 @@ import { aciHex } from '../doc.js';   // MW.411: grdraw / grvecs colours
 import { getDrawVar, setDrawVar } from '../drawvars.js';   // s-3261, s-3269
 import { SYSVARS } from '../sysvar-table.js';   // s-3285
 import { UndoOptions } from './undo-options.js';
+import { matchOption } from '../optionkeys.js';
 import { watchWindows } from '../script-window.js';   // s-3253
 import { bookOf } from '../book-color.js';   // FX.860
 
@@ -57,6 +58,8 @@ export function parseVecs(list, trans = null) {
 
 export const PAUSE = '\\';
 const OSNAP_OVERRIDE = /^_?(non|none|end|endp|mid|int|cen|nea|per|qua|tan|ins|nod|app|ext|par|gcen|mtp)$/i;
+const ONCE = { TEXT: 'string', POINT: 'point', EXPLODE: 'select' }, SETTINGS_ONLY = new Set(['FILLET', 'CHAMFER', 'DIMSTYLE', '-DIMSTYLE']);
+const ASKS_IN_LINE = new Set(['LAYER', 'LINETYPE', 'DIMSTYLE']);
 const isI = (v) => v && typeof v === 'object' && 'i' in v;
 const vnum = (v) => (isI(v) ? v.i : v);
 
@@ -290,9 +293,10 @@ export class CadHost {
     const E = this.engine;
     if (E.reactHook?.delivering) throw new Error(t('lisp.react.nocommand'));   // MW.789
     if (!args.length) { if (this.nested) { E.escape(); await this.nested.promise; } return true; }
+    if (this.goesOn(args)) { this.nested.left = true; E.escape(); await this.nested?.promise; }
     let asks = null;   // UNDO was named: 'option' = its answer comes next, 'more' = a second word may
     const undo = async (n) => { for (const cmd = this.lookup('UNDO'); n > 0 && E.doc.canUndo; n--) { this.start(cmd); await this.settle(null); } };
-    for (const a of args) {
+    for (const [i, a] of args.entries()) {
       if (a === null || a === undefined) continue;
       if (asks) {
         const was = asks; asks = null;
@@ -308,13 +312,15 @@ export class CadHost {
         if (typeof a !== 'string') throw new Error(t('lisp.cmd.notname'));
         if (a === '') continue;
         const name = a.replace(/^[_.']+/, '');
-        const cmd = this.lookup?.(name) || this.engine.variableCommand?.(name);   // s-3285: (command "CLAYER" "0")
+        let cmd = this.lookup?.(name) || this.engine.variableCommand?.(name);   // s-3285: (command "CLAYER" "0")
+        // LAYER with its answers asks on the command line, as -LAYER does; alone it opens its window, which a routine cannot answer
+        if (cmd && ASKS_IN_LINE.has(cmd.name) && args.slice(i + 1).some((x) => x !== null && x !== undefined)) cmd = this.lookup('-' + cmd.name) || cmd;
         if (!cmd || this.isLispCommand(cmd.name)) {
           this.print(t('lisp.cmd.unknown', { name: name.toUpperCase() }));
           throw new Error(cmd ? t('lisp.cmd.nolisp', { name: cmd.name }) : t('lisp.cmd.unknown', { name: name.toUpperCase() }));
         }
         if (cmd.name === 'UNDO' && name.toUpperCase() !== 'U') { asks = 'option'; continue; }   // undo-options.js
-        E.invoked = name.toUpperCase();   // as the routine wrote it: -HATCH asks on the command line (s-3259)
+        E.invoked = ASKS_IN_LINE.has(cmd.name.slice(1)) ? cmd.name : name.toUpperCase();   // as the routine wrote it: -HATCH asks on the command line (s-3259)
         this.start(cmd);
         await this.settle(null);
         if (this.win?.hit()) await this.refuseWindow(this.win);
@@ -344,21 +350,42 @@ export class CadHost {
       }
     }
     if (asks === 'option') await undo(1);   // (command "_.UNDO") alone
+    if (this.onceDone()) { const w = E.waiting; E.text(''); await this.settle(w); }
     if (strict && this.nested) { E.escape(); await this.nested?.promise; throw new Error(t('lisp.cmd.unfinished')); }
     return true;
+  }
+
+  /** In a routine TEXT writes one line, POINT makes one point and EXPLODE takes one object or selection: a last "" is not needed. */
+  onceDone() {
+    const n = this.nested, w = this.engine.waiting;
+    if (!n || !w || ONCE[n.name] !== w.kind) return false;
+    return w.kind === 'select' ? w.set?.size > 0 : this.lastStep() !== n.top;
+  }
+  lastStep() { const st = this.doc.undoStack; return st[st.length - 1]; }
+
+  /**
+   * A new (command …) that names a command, while the one before still asks for more: LINE, COPY or OFFSET that made something, FILLET, CHAMFER or
+   * -DIMSTYLE that was only given a setting. That one ends here with what it did. Before, its prompt was given the new command's name.
+   */
+  goesOn(args) {
+    const n = this.nested, w = this.engine.waiting, a = args.find((x) => x !== null && x !== undefined);
+    if (!n || !w || typeof a !== 'string' || ['string', 'select', 'raw', 'grab'].includes(w.kind) || OSNAP_OVERRIDE.test(a)) return false;
+    if (!(this.lastStep() !== n.top || (SETTINGS_ONLY.has(n.name) && !n.picked))) return false;
+    const name = a.replace(/^[_.]+/, '').toUpperCase(), cmd = name.length > 1 ? this.lookup?.(name) : null;
+    return !!cmd && cmd.name.replace(/^-/, '') === name.replace(/^-/, '') && !matchOption(name, w.opts?.options || []) && (w.opts?.accept?.(a) ?? null) === null;
   }
 
   start(cmd) {
     const E = this.engine;
     this.ui.setSelection(new Set());   // pickfirst does not apply to a routine's commands
     if (vnum(this.sys.get('CMDECHO')) !== 0) this.print(t('cmd.echo', { name: cmd.name }));
-    const n = { name: cmd.name, done: false, error: null };
+    const n = { name: cmd.name, done: false, error: null, top: this.lastStep(), picked: false, left: false };
     n.promise = (async () => cmd.fn(E.c, E))().then(
       () => { n.done = true; E.reactHook?.nested(cmd.name, 'ended'); },
       (err) => {
         n.done = true; n.error = err;
         E.reactHook?.nested(cmd.name, err && (err.name === 'Cancel' || err.message === 'Cancel') ? 'cancelled' : 'failed');
-        if (err && (err.name === 'Cancel' || err.message === 'Cancel')) this.print('*Cancel*');
+        if (err && (err.name === 'Cancel' || err.message === 'Cancel')) { if (!n.left) this.print('*Cancel*'); }
         else this.print('Error: ' + (err?.message || err));
       }).finally(() => {
       if (this.nested === n) this.nested = null;
@@ -384,6 +411,7 @@ export class CadHost {
 
   feed(w, a) {
     const E = this.engine;
+    if (typeof a === 'object' && !isI(a)) this.nested.picked = true;
     if (typeof a === 'string') { E.text(a); return; }
     if (typeof a === 'number' || isI(a)) { E.text(numText(vnum(a))); return; }
     if (Array.isArray(a) && a.length >= 2 && a.every((x) => typeof x === 'number' || isI(x))) {
