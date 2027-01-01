@@ -82,9 +82,12 @@ const KERNEL = fs.existsSync(KERNEL_LIST) ? JSON.parse(fs.readFileSync(KERNEL_LI
   const missing = [];
   for (const f of KERNEL) for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/from '\.\/([^']+)'/g)) if (!KERNEL.includes(m[1]) && !OWNED_ELSEWHERE.has(m[1]) && !NOT_OURS.has(m[1])) missing.push(f + ' → ' + m[1]);
   ok(!missing.length, 'every module the copies import is copied too', missing.join(', '));
-  const threeUsers = ['model3d.js', 'ws3d-core.js', 'commands3d.js', 'doc.js', 'commands.js', 'dxf.js', 'dwg-save.js', ...KERNEL.filter((f) => f !== 'view3d.js').map((f) => 'm3d/' + f)]
+  const VIEWS = new Set(['view3d.js', 'view-realistic.js']);   // the 3D view and its Realistic face style
+  const threeUsers = ['model3d.js', 'ws3d-core.js', 'commands3d.js', 'doc.js', 'commands.js', 'dxf.js', 'dwg-save.js', ...KERNEL.filter((f) => !VIEWS.has(f)).map((f) => 'm3d/' + f)]
     .filter((f) => /from 'three'/.test(fs.readFileSync(path.join(APP, f), 'utf8')));
-  ok(!threeUsers.length, 'only the views (m3d/view3d.js, ws3d.js) import three.js', threeUsers.join(', '));
+  ok(!threeUsers.length, 'only the views (m3d/view3d.js with view-realistic.js, ws3d.js) import three.js', threeUsers.join(', '));
+  const viewUsers = KERNEL.filter((f) => !VIEWS.has(f) && /from '\.\/(?:view3d|view-realistic)\.js'/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  ok(!viewUsers.length, 'and no other kernel module brings a view in', viewUsers.join(', '));
   const man = JSON.parse(fs.readFileSync(path.join(APP, 'manifest.json'), 'utf8'));
   // The shipped manifest pins the exact version (as it does for every other library); the 'current' alias is the same file.
   // Either way it must be the version that is vendored here: read it from the folder 'current' points at.

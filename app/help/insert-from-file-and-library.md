@@ -3,7 +3,7 @@ title: Insert from a file or the library
 summary: Bring a block, or a whole drawing, in from another DWG or DXF, and place items from the Library, a file or another library, with their credits and updates.
 section: tasks
 order: 120
-keywords: insert, file, library, librarycraft, item, equipment, block from another drawing, wblock, design center, credits, attribution, license, update, feed, item.json
+keywords: insert, file, folder, downloads, library, librarycraft, item, equipment, block from another drawing, wblock, design center, credits, attribution, license, update, feed, item.json
 ---
 
 ## Insert a block from another drawing
@@ -40,7 +40,7 @@ Click {{ui:Library…}} in the {{ui:Blocks}} panel, or {{ui:Library}} in the Blo
 The library has four sources, as tabs:
 
 - {{ui:Library}}: the CadCraft library. Search by name, maker or model, and filter by category.
-- {{ui:Files…}}: an item file (`item.json`) from any library, or a drawing, spreadsheet or 3D model to make items from: a DWG or DXF (each block becomes an item), a CSV with name and size columns, or a glTF or OBJ model. Nothing is uploaded.
+- {{ui:Files…}}: an item file (`item.json`) from any library, or a drawing, spreadsheet or 3D model to make items from: a DWG or DXF (each block becomes an item), a CSV with name and size columns, or a glTF or OBJ model. {{ui:Choose a folder…}} shows a whole folder of them. Nothing is uploaded.
 - {{ui:Standard}}: steel sections (as sections, elevations or 3D members) and standard parts such as bolts, nuts and bearings, made here from published tables. See [Place steel sections and standard parts](topic:steel-and-standard-parts).
 - {{ui:Other feeds}}: other libraries that answer the same way Library does. Add their address once; this browser remembers it.
 
@@ -55,6 +55,28 @@ Each card shows a preview, the name, the maker and model, the license and the ve
 The item becomes a block named `LIB_<name>_v<version>`, drawn in this drawing's units. If the drawing has no units, the item goes in at millimeters and the history says so; set {{ui:Units}} in the right panel first.
 
 Its data rides along as invisible attributes: the item's id and version, license and attribution, maker, model, category and sizes. See [Block attributes](topic:attributes).
+
+## Place from a folder of downloads
+
+If you keep the blocks you downloaded from a maker or an equipment library in a folder, the Library can show that folder.
+
+1. In the Library panel, click {{ui:Files…}}, then {{ui:Choose a folder…}}.
+2. Choose the folder. Each DWG, DXF, `item.json`, CSV, glTF and OBJ file in it, and in the folders inside it, gets a card. Pictures appear as the files are read.
+3. Type a file name, a folder, a maker or a model in the search box. Maker and model are found once a file's card has been read.
+4. Click {{ui:Place}}. If a drawing does not say its units, CadCraft asks for them first. The command line says what was left out, if anything was.
+
+What a DWG or DXF gives:
+
+- A drawing that is the block itself comes in whole, from its insertion base point, with its attribute definitions as the item's data.
+- A drawing that shows one block and nothing else gives that block as it is drawn there, from its insertion point.
+- A drawing that holds only block definitions shows them to choose from.
+- To take single blocks out of a drawing that shows several, use {{ui:Choose a file…}} instead.
+- What is on layers that are off or frozen is left out.
+- A drawing of 50,000 objects or more is too large for an item. Bring it in with {{cmd:INSERT}}, `File`.
+
+Chrome and Edge remember the folder: next time, {{ui:Files…}} opens it, or offers it with one click. In CadCraft Studio and in other browsers you choose it again after a restart.
+
+Revit families, PDF sheets and other files are counted, not shown. BimCraft reads families.
 
 ## Items in your language
 

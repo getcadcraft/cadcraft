@@ -1025,8 +1025,11 @@ section('Units: feet and inches, fractions (UNITS, units.js)');
   doc.undo();
   ok(doc.meta.lunits === 4, 'and undo puts the format back');
   host.selection = new Set([doc.all().find((e) => e.type === 'circle').id]);
+  let listed = log.length;
   await type('LI');
-  ok(log[log.length - 1].includes('radius 1\'-6"'), 'LIST in feet and inches', log[log.length - 1]);
+  listed = log.slice(listed);   // a line about the object, then one with its handle
+  ok(listed.some((l) => l.includes('radius 1\'-6"')), 'LIST in feet and inches', JSON.stringify(listed));
+  ok(listed[listed.length - 1].trim() === EN('cmd.list.handle', { code: listed[listed.length - 1].trim().split(' ').pop() }), 'and its last line is the handle', JSON.stringify(listed));
   await type('UNITS', 'A', '3');
   ok(log.includes(EN('cmd.units.den.bad')) && doc.meta.lunits === 4, 'a denominator that is not a power of two is refused');
   await type('8');
@@ -2748,8 +2751,10 @@ section('Multileaders (MLEADER, leader.js)');
   ok(doc.get(m2.id).s === 'NEW!', 'TEXTEDIT edits a multileader\'s words');
   delete host.editText;
   host.selection = new Set([m.id]);
+  let listed = log.length;
   await type('LI');
-  ok(log[log.length - 1].includes('Multileader') && log[log.length - 1].includes('TYPICAL'), 'LIST describes it', log[log.length - 1]);
+  listed = log.slice(listed);
+  ok(listed.some((l) => l.includes('Multileader') && l.includes('TYPICAL')), 'LIST describes it', JSON.stringify(listed));
   const clip = Cb.makeClip(doc, new Set([m.id]));
   const back = Cb.readClip(JSON.parse(JSON.stringify(clip)));
   ok(!back.error && back.clip.entities[0].type === 'mleader' && back.clip.entities[0].pts.length === 2, 'it copies through the clipboard', back.error);
@@ -5626,7 +5631,11 @@ section('Viewport layer overrides (0.5 VP.3; ADSK_XREC_LAYER_*_OVR)');
       const back = new Doc(); back.load(importDwg(readDwg(saveDwg(d, { version: v }).bytes), { versionTag: 'x' }));
       ok(norm(back) === sorted, 'saved by CadCraft as DWG ' + v + ' and reopened: the same overrides', norm(back));
     }
-    ok(writeDxf2000(d).report.notes.includes(EN('dxf.save.vpovr', { n: 2 })) && writeDxf(d).report.notes.includes(EN('dxf.save.vpovr', { n: 2 })), 'DXF does not keep them yet: both DXF saves say so');
+    for (const [name, out] of [['DXF 2000', writeDxf2000(d)], ['DXF R12', writeDxf(d)]]) {
+      const back = new Doc(); back.load(readDxf(out.text));
+      ok(norm(back) === sorted, name + ' and reopened in CadCraft: the same overrides', norm(back));
+      ok(out.report.notes.includes(EN('dxf.save.vpovr.own', { n: 2 })), name + ' says that other programs do not read them from it');
+    }
   }
 }
 

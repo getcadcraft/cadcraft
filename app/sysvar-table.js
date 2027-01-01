@@ -9,7 +9,7 @@
  */
 import { I } from './lisp/dxflist.js';
 import { currentName } from './dimstyles.js';
-import { currentName as textStyleName } from './textstyles.js';
+import { currentName as textStyleName, setCurrent as setTextStyle } from './textstyles.js';
 
 // a LISP integer is { i } (lisp/dxflist.js I)
 const isI = (v) => !!v && typeof v === 'object' && 'i' in v;
@@ -113,7 +113,7 @@ export const SYSVARS = new Map(Object.entries({
   DIMTM: dimVar('tm', 0),
   DIMTFAC: dimVar('tfac', 1, { test: (v) => v > 0 }),
   DIMSTYLE: { get: (h) => currentName(h.doc) },
-  TEXTSTYLE: { get: (h) => textStyleName(h.doc) },
+  TEXTSTYLE: { get: (h) => textStyleName(h.doc), set: (h, raw) => { const v = vnum(raw); return typeof v === 'string' && setTextStyle(h.doc, v.trim()).ok ? true : bad(); } },
 }));
 
 /** Variables lisp/host-cad.js works out from the drawing or the window itself (its getvar cases). */
