@@ -51,7 +51,8 @@ const pick = (e, x, y) => cornerTarget(e, { x, y });
   same(segs(filletPair(a, b, 5).edits?.[0]), '0,0 0 2 | 5,0 2 4 | 10,5 4 6', 'FILLET: the arc goes from the one width to the other');
   same(segs(chamferPair(a, b, { method: 'D', d1: 2.5, d2: 5 }).edits?.[0]), '0,0 0 3 | 7.5,0 3 4 | 10,5 4 6', 'CHAMFER: and so does the cut'); }
 same(segs(polyCorners(corner, 'fillet', 5).e), '0,0 0 2 | 5,0 2 4 | 10,5 4 6', 'FILLET Polyline');
-same(segs(polyCorners(polyCorners(corner, 'fillet', 5).e, 'fillet', 2).e), '0,0 0 1.6 | 8,0 1.6 4.4 | 10,2 4.4 6', 'FILLET Polyline again with another radius');
+same(segs(polyCorners(polyCorners(corner, 'fillet', 5).e, 'fillet', 2).e), '0,0 0 3.2 | 8,0 3.2 2.8 | 10,2 2.8 6', 'FILLET Polyline again with another radius: as if it were the first');
+{ const e = poly([V(0, 0, undefined), { x: 10, y: 0, b: 0, ew: 3 }, V(10, 5), V(20, 5)]); e.pts[0].ew = 4; same(segs(filletPair(cornerTarget(e, { x: 5, y: 0 }), cornerTarget(e, { x: 10, y: 3 }), 5).edits?.[0]), '0,0 0 2 | 5,0 2 3 | 10,5 - -', 'FILLET that uses up a segment: the next one stays without a width'); }
 { const box = poly([V(0, 0, 0, 10), V(10, 0, 0, 10), V(10, 10, 0, 10), V(0, 10, 0, 10)], { closed: true });
   same(segs(polyCorners(box, 'chamfer', { method: 'D', d1: 1, d2: 2 }).e), '0,1 9 2 | 2,0 2 9 | 9,0 9 2 | 10,2 2 9 | 10,9 9 2 | 8,10 2 9 | 1,10 9 2 | 0,8 2 9', 'CHAMFER Polyline of a closed one'); }
 same(segs(polyCorners(poly([V(0, 0), V(10, 0), V(10, 10)], { w: 2 }), 'fillet', 5).e), 'w 2 | 0,0 - - | 5,0 - - | 10,5 - -', 'FILLET Polyline: one width for all stays');
