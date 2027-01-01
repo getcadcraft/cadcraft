@@ -4321,6 +4321,7 @@
     "one": "{n} dynamic block was changed in CadCraft and is saved as a plain block.",
     "other": "{n} dynamic blocks were changed in CadCraft and are saved as plain blocks."
   },
+  "dwg.save.dimblock": "Dimensions saved as a block of what they show: {n}. CadCraft can only show these as drawn. It saves one as the dimension it was while it is not turned, scaled, changed or pasted from the clipboard.",
   "dwg.save.assoc.dropped": "Dimensions no longer tied to their objects for other programs: {n} (the dimension or its object changed, or the file was saved in another DWG version).",
   "dwg.save.dyn.version": {
     "one": "{n} dynamic block keeps its parameters only in the version the drawing came in: in {v} it opens as a plain block.",
