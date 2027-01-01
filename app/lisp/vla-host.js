@@ -410,7 +410,9 @@ export function vlaCall(H, op, h, args) {
   };
 
   const call = (hh, M, a) => {
-    if (M === 'UPDATE' || M === 'REGEN' || M === 'STARTUNDOMARK' || M === 'ENDUNDOMARK' || M === 'HIGHLIGHT' || M === 'EVALUATE') { if (M === 'REGEN') H.redraw(); return null; }
+    if (M === 'STARTUNDOMARK') { H.undoOptions.begin(); return null; }
+    if (M === 'ENDUNDOMARK') { H.undoOptions.end(); return null; }
+    if (M === 'UPDATE' || M === 'REGEN' || M === 'HIGHLIGHT' || M === 'EVALUATE') { if (M === 'REGEN') H.redraw(); return null; }
     if (hh.kind === 'App' && (M === 'ZOOMEXTENTS' || M === 'ZOOMALL')) { H.ui.zoomExtents?.(); return null; }
     if (M === 'ITEM') {
       if (hh.kind === 'Block') { const items = blockItems(findBlock(hh.key)); const n = numIn(a[0]); return items && items[n] ? { vla: items[n] } : NOTFOUND; }

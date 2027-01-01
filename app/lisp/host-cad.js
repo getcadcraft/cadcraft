@@ -24,6 +24,7 @@ import { entityBounds, textLayout, snapPoints, SNAP_KINDS, distToEntity, geometr
 import { t } from '../i18n.js';
 import { vlaCall } from './vla-host.js';
 import { curveCall, NOT_A_CURVE } from './curve.js';   // MW.173: vlax-curve-…
+import { UndoOptions } from './undo-options.js';
 import { activeUcs, toWorld as ucsToWorld, toUcs, vecToWorld, vecToUcs } from '../ucs.js';
 import { aciHex } from '../doc.js';   // MW.411: grdraw / grvecs colours
 import { getDrawVar, setDrawVar } from '../drawvars.js';   // s-3261, s-3269
@@ -111,6 +112,7 @@ export class CadHost {
     this.tblPos = new Map();     // tblnext position per table
     this.temp = [];              // MW.411: grdraw / grvecs lines (world units) while a routine runs
     this.tempFn = null;
+    this.undoOptions = new UndoOptions(() => this.doc);   // (command "_.UNDO" "_BE") …
     this.making = null;          // entmake BLOCK … ENDBLK: { name, base, entities, attdefs }
   }
   get c() { return this.engine.c; }
@@ -291,8 +293,19 @@ export class CadHost {
     const E = this.engine;
     if (E.reactHook?.delivering) throw new Error(t('lisp.react.nocommand'));   // MW.789
     if (!args.length) { if (this.nested) { E.escape(); await this.nested.promise; } return true; }
+    let asks = null;   // UNDO was named: 'option' = its answer comes next, 'more' = a second word may
+    const undo = async (n) => { for (const cmd = this.lookup('UNDO'); n > 0 && E.doc.canUndo; n--) { this.start(cmd); await this.settle(null); } };
     for (const a of args) {
       if (a === null || a === undefined) continue;
+      if (asks) {
+        const was = asks; asks = null;
+        if (was === 'more') { if (this.undoOptions.takeMore(a)) continue; } else {
+          const r = this.undoOptions.take(isI(a) ? vnum(a) : a);
+          if (r) { await undo(r.undo || 0); if (r.more) asks = 'more'; continue; }
+          if (typeof a !== 'string' || !this.lookup?.(a.replace(/^[_.']+/, ''))) throw new Error(t('lisp.cmd.badinput', { value: describe(a) }));
+          await undo(1);   // "_.UNDO" "_.LINE" …: one step back, then that command
+        }
+      }
       if (!this.nested) {
         if (typeof a !== 'string') throw new Error(t('lisp.cmd.notname'));
         if (a === '') continue;
@@ -302,6 +315,7 @@ export class CadHost {
           this.print(t('lisp.cmd.unknown', { name: name.toUpperCase() }));
           throw new Error(cmd ? t('lisp.cmd.nolisp', { name: cmd.name }) : t('lisp.cmd.unknown', { name: name.toUpperCase() }));
         }
+        if (cmd.name === 'UNDO' && name.toUpperCase() !== 'U') { asks = 'option'; continue; }   // undo-options.js
         E.invoked = name.toUpperCase();   // as the routine wrote it: -HATCH asks on the command line (s-3259)
         this.start(cmd);
         await this.settle(null);
@@ -331,6 +345,7 @@ export class CadHost {
         throw new Error(t('lisp.cmd.badinput', { value: describe(a) }));
       }
     }
+    if (asks === 'option') await undo(1);   // (command "_.UNDO") alone
     if (strict && this.nested) { E.escape(); await this.nested?.promise; throw new Error(t('lisp.cmd.unfinished')); }
     return true;
   }

@@ -97,6 +97,7 @@ export class LispSession {
     this.busy = true;
     r.reset?.();
     this.cad.engine = this.engine;
+    this.cad.undoOptions.reset();
     try { return await job(r); }
       finally { this.busy = false; this.out.flush(); this.cad.clearTemp(); this.engine.rawReset?.(); }   // MW.411: grdraw / grvecs lines never outlive the run
   }
