@@ -1989,8 +1989,8 @@ async function moveLike(c, copy) {
   const ids = await c.select();
   if (!ids.size) return;
   const src = [...ids].map((id) => c.doc.get(id)).filter(Boolean);
-  // mOde and Multiple: what routines write; COPY goes on making copies, unless mOde says Single
-  const modes = copy ? [{ key: 'M', label: 'Multiple', hidden: true }, { key: 'O', label: 'mOde', hidden: true }] : [];
+  // mOde and Multiple: what routines and scripts write; COPY goes on making copies, unless mOde says Single
+  const modes = copy && c.engine.ahead ? [{ key: 'M', label: 'Multiple', hidden: true }, { key: 'O', label: 'mOde', hidden: true }] : [];
   let b, once = false;
   for (;;) {
     b = await c.point(t('cmd.stretch.base'), { options: [opt('D', 'Displacement'), ...modes] });
@@ -2021,6 +2021,7 @@ async function moveLike(c, copy) {
         break;
       }
       c.doc.change('COPY', () => { for (const o of copyArrayOffsets(base, q, n, fit)) apply(c, src, mTranslate(o.dx, o.dy), true); });
+      if (once) return;
       continue;
     }
     apply(c, src, mTranslate(p.x - base.x, p.y - base.y), copy);
@@ -3106,6 +3107,7 @@ function trimGhosts(c, s, edges, cur, extend, memo, path = c.engine.dragPath) {
 
 async function trimOrExtend(c, isTrim) {
   let s = trimState(c);
+  const began = c.doc.undoStack.length;
   // a LISP routine that gives the edges first gets Standard mode; the person's own setting stays
   if (inRoutine(c, isTrim ? 'TRIM' : 'EXTEND') && edgesFirst(nextAnswers(c))) s = { trimMode: 'standard', edgeMode: s.edgeMode };
   let edges = null;   // Standard mode: the chosen cutting edges / boundaries (null = every object)
@@ -3150,7 +3152,7 @@ async function trimOrExtend(c, isTrim) {
     if (!r) return;
     if (r.option) {
       switch (r.option) {
-        case 'U': undoInside(c); break;
+        case 'U': undoInside(c, began); break;
         case 'T': case 'B': s.trimMode = 'standard'; c.preview(null); await chooseEdges(); break;
         case 'O': {
           c.preview(null);
@@ -3232,8 +3234,8 @@ function pieceRange(orig, piece) {
   return { t0: paramOn(orig, ends[0]), t1: paramOn(orig, ends[1]) };
 }
 
-function undoInside(c) {
-  if (c.doc.undoStack.length > (c.engine.cmdMark ?? 0)) { c.doc.undo(); c.doc.redoStack.length = 0; } else c.print(t('cmd.extend.nothing_undo_command'));
+function undoInside(c, from = 0) {   // from: the steps there were when the command began (a routine's own go before it)
+  if (c.doc.undoStack.length > Math.max(from, c.engine.cmdMark ?? 0)) { c.doc.undo(); c.doc.redoStack.length = 0; } else c.print(t('cmd.extend.nothing_undo_command'));
 }
 
 // ---- corners: FILLET and CHAMFER (geom.js filletPair / chamferPair / polyCorners) ----
