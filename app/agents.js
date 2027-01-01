@@ -322,12 +322,11 @@ function piecesOf(rest) {
  */
 export async function runInput(engine, doc, host, input, { select = null, label = null, prefix = '', timeout = 60000, capture, keepOpen = false, resume = false } = {}) {
   const typed = !Array.isArray(input);
-  const lines = typed ? scriptLines(input) : input;
+  const lines = typed ? scriptLines(input) : input, aheadWas = engine.ahead;
   const printed = [], cmds = [];
   const stopCapture = capture ? capture((s) => { for (const l of String(s ?? '').split('\n')) if (printed.length < 2000) printed.push(l); }) : () => {};
   const onCmd = host.onCommand;
   host.onCommand = (name) => { if (name) cmds.push(name); if (onCmd) onCmd.call(host, name); };
-  const aheadWas = engine.ahead;
   engine.scripted = (engine.scripted || 0) + 1;   // MW.1255: commands started here are a script's (PURGE asks nothing)
   const win = watchWindows();
   try {
@@ -351,16 +350,18 @@ export async function runInput(engine, doc, host, input, { select = null, label 
       }
       return true;
     };
-    outer: for (const [i, raw] of lines.entries()) {
-      const after = lines.slice(i + 1, i + 4);
-      if (!typed || typeof raw !== 'string') { if (!(await one(raw, () => after))) break; continue; }
-      let rest = raw;
-      do {
-        const [piece, more] = nextTyped(rest, engine.busy ? (engine.waiting?.opts.word ? 'word' : engine.expects) : null);
-        if (!(await one(piece, () => [...piecesOf(more), ...after.flatMap((l) => (typeof l === 'string' ? piecesOf(l) : [l]))]))) break outer;
-        rest = more;
-      } while (rest !== null);
-    }
+    try {
+      outer: for (const [i, raw] of lines.entries()) {
+        const after = lines.slice(i + 1, i + 4);
+        if (!typed || typeof raw !== 'string') { if (!(await one(raw, () => after))) break; continue; }
+        let rest = raw;
+        do {
+          const [piece, more] = nextTyped(rest, engine.busy ? (engine.waiting?.opts.word ? 'word' : engine.expects) : null);
+          if (!(await one(piece, () => [...piecesOf(more), ...after.flatMap((l) => (typeof l === 'string' ? piecesOf(l) : [l]))]))) break outer;
+          rest = more;
+        } while (rest !== null);
+      }
+    } finally { engine.ahead = aheadWas; }
     if (engine.busy) {
       waiting = { command: engine.running, kind: engine.expects, prompt: engine.waiting ? engine.promptText() : '' };
       if (keepOpen && !error) waiting.open = true;
@@ -378,7 +379,7 @@ export async function runInput(engine, doc, host, input, { select = null, label 
     const errLine = printed.find((l) => /^Error: /.test(l));
     return { printed, commands: cmds, added, changed, removed, waiting, undo: doc.undoStack.length > mark ? doc.undoStack[doc.undoStack.length - 1].label : null, error: error || (errLine ? errLine.replace(/^Error: /, '') : null) };
   } finally {
-    win.stop(); engine.scripted--; engine.ahead = aheadWas; host.onCommand = onCmd; stopCapture(); }
+    win.stop(); engine.scripted--; host.onCommand = onCmd; stopCapture(); }
 }
 
 /**
