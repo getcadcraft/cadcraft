@@ -188,6 +188,7 @@ export default {"format":"cadcraft-option-catalog","version":1,"commands": {
 "TABLEDIT":[["CO","COpy"], ["P","Paste"], ["R","Row"], ["C","Column"], ["S","Size"], ["M","Merge"], ["U","Unmerge"], ["A","Align"], ["H","Height"], ["K","Kind"], ["CL","CLear"], ["I","Insert"], ["D","Delete"], ["B","Below"], ["L","Left"], ["T","Title"]],
 "TABLESTYLE":[["N","New"], ["S","Set"], ["E","Edit"], ["D","Delete"], ["A","Apply"], ["T","Title"], ["H","Header"], ["M","Margin"], ["B","Borders"], ["X","eXit"], ["Y","Yes"]],
 "TAGS":[["D","Define"], ["R","Remove"], ["L","List"], ["S","Set"], ["C","sChedule"]],
+"TCOUNT":[["X","X"], ["Y","Y"], ["S","Select-order"], ["O","Overwrite"], ["P","Prefix"]],
 "TEXT":[["J","Justify"], ["L","Left"], ["C","Center"], ["R","Right"], ["M","Middle"]],
 "TEXTPATH":[["S","Side"], ["O","Offset"], ["J","Justify"], ["SP","SPacing"], ["R","Reverse"], ["P","Point"], ["PL","PLace"]],
 "TEXTTOFRONT":[["T","Text"], ["D","Dimensions"], ["L","Leaders"], ["A","All"]],
