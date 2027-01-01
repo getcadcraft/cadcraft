@@ -22,6 +22,7 @@ import { STANDARD as LT_STANDARD } from './linetypes.js';
 import { findName as findText, styleOf as textStyleOf, listStyles as textStyles, modifyStyle as modifyText } from './textstyles.js';
 import { findName as findDim, styleOf as dimStyleOf, listStyles as dimStyles, modifyStyle as modifyDim, differences, currentName as currentDim, isStandard } from './dimstyles.js';
 import { auditDoc } from './audit.js';
+import { layerNames, moveLayers } from './layer-rename.js';
 import { cleanRecord } from './standards-file.js';
 
 export const FORMAT = 'cadcraft-standards';
@@ -352,25 +353,11 @@ const FIXES = {
       state.list.push({ name: to, color: w?.color ?? 7, on: true, frozen: false, locked: false, plot: w?.plot ?? true, linetype: w?.linetype || 'Continuous', lineweight: w?.lineweight ?? -3 });
       doc.setLayerState(state);
     }
-    let changed = 0, left = 0;
-    for (const map of spaces(doc)) for (const e of [...map.values()]) {
-      const frz = Array.isArray(e.frz) && e.frz.includes(name) ? e.frz.filter((n) => n !== name) : null;
-      const lov = e.lov && Object.prototype.hasOwnProperty.call(e.lov, name) ? Object.fromEntries(Object.entries(e.lov).filter(([n]) => n !== name)) : null;
-      const here = e.layer === name;
-      if (!here && !frz && !lov) continue;
-      doc.update(e.id, { ...e, ...(here ? { layer: to } : {}), ...(frz ? { frz } : {}), ...(lov ? { lov } : {}) }, map);
-      if (here) changed++;
-    }
-    const move = (e) => (e.layer === name ? { ...e, layer: to } : e);
-    for (const b of [...doc.blocks.values()]) {
-      const n = [...(b.entities || []), ...(b.attdefs || []), ...(b.constr || [])].filter((e) => e.layer === name).length;
-      if (!n) continue;
-      if (b.xref) { left += n; continue; }   // a linked drawing is not ours to change
-      doc.defineBlock({ ...b, entities: b.entities.map(move), ...(b.attdefs ? { attdefs: b.attdefs.map(move) } : {}), ...(b.constr ? { constr: b.constr.map(move) } : {}) });
-      changed += n;
-    }
+    const linked = [...doc.blocks.values()].filter((b) => b.xref);   // a linked drawing is not ours to change
+    const left = linked.reduce((n, b) => n + [...(b.entities || []), ...(b.attdefs || []), ...(b.constr || [])].filter((e) => e.layer === name).length, 0);
+    const changed = moveLayers(doc, layerNames([[name, to || '0']], { merge: true }), { stays: left > 0 || !to });
     if (!left) {
-      if (Array.isArray(doc.meta.layerGroups) && doc.meta.layerGroups.some((g) => g.layers.includes(name))) doc.setMeta({ layerGroups: doc.meta.layerGroups.map((g) => ({ ...g, layers: g.layers.filter((n) => n !== name) })) });
+      if (!to && Array.isArray(doc.meta.layerGroups) && doc.meta.layerGroups.some((g) => g.layers.includes(name))) doc.setMeta({ layerGroups: doc.meta.layerGroups.map((g) => ({ ...g, layers: g.layers.filter((n) => n !== name) })) });
       state = doc.layerState();
       state.list = state.list.filter((l) => l.name !== name);
       if (state.current === name) state.current = to || '0';

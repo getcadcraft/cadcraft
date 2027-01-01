@@ -102,7 +102,7 @@ export function translate(doc, pairs, standard) {
     for (const r of renames) { doc.setLayer(r.from, { name: r.to }); layers++; }
     const map = new Map();
     for (const t of targets) {
-      const r = mergeLayers(doc, t.from, t.to);
+      const r = mergeLayers(doc, t.from, t.to, { stands: true });   // layer-rename.js
       if (r.error) throw new Error(r.error);
       for (const f of t.from) { moved += before.get(f) || 0; map.set(f, t.to); }
       layers += r.layers;

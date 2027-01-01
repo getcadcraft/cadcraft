@@ -15,7 +15,9 @@ const APP = fs.existsSync(MIRROR) ? MIRROR : path.join(ROOT, '..', 'app');
 const load = (f) => import(pathToFileURL(path.join(APP, f)).href);
 (await load('i18n.js')).init({ strings: JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8')) });
 const { Doc } = await load('doc.js');
-const { mergeLayers } = await load('layertools.js');
+const { mergeLayers, deleteLayer } = await load('layertools.js');
+const { cleanJob } = await load('laser/laser-model.js');
+const { fix } = await load('standards.js');
 const { translate } = await load('laytrans.js');
 const { layerForNew } = await load('kind-layers.js');
 const { saveState, restoreState, statesOf } = await load('layerstates.js');
@@ -65,6 +67,56 @@ same(BEFORE, { defs: ['Tags', 'Notes'], placed: 'Tags', insert: 'Doors', text: '
 {   // nothing that names the layer is touched without need
   const doc = drawing(), door = doc.blocks.get('Door'), meta = doc.meta.kindLayers; doc.setLayer('Doors', { name: 'Openings' });
   same([doc.blocks.get('Door') === door, doc.meta.kindLayers === meta, where(doc).insert], [true, true, 'Openings'], 'a layer no block or setting names: they stay the same objects');
+}
+
+/** What else names a layer: the Laser panel's job, groups, filters, a layer's own scale, a viewport, construction lines and another program's solids. */
+function full() {
+  const doc = drawing();
+  doc.change('X', () => {
+    doc.setMeta({ laser: cleanJob({ layers: [{ name: 'Tags', mode: 'cut', power: 80, speed: 500 }, { name: 'Notes', mode: 'off' }, { name: '0', mode: 'off' }], order: ['Tags', 'Notes'], starts: [{ layer: 'Tags', at: [1, 2], dir: 'cw' }], tabAt: [{ layer: 'Tags', at: [3, 4] }],
+      vtext: { marks: [{ layer: 'Tags', text: 'A', as: 'serial' }] } }),
+      layerGroups: [{ name: 'G', open: true, layers: ['Tags', 'Doors'] }], designLayers: { Tags: { scale: 50 } },
+      selFilters: [{ name: 'F', apply: 'all', type: 'any', prop: 'layer', op: '=', value: 'Tags', exclude: false }, { name: 'W', apply: 'all', type: 'any', prop: 'layer', op: '*', value: 'Tags', exclude: false }] });
+    doc.setSolids([{ type: '3DSOLID', layer: 'Tags', color: 1, acis: '' }]);
+    doc.defineBlock({ ...doc.blocks.get('Door'), constr: [{ type: 'xline', x: 0, y: 0, dx: 1, dy: 0, layer: 'Tags' }], solids: [{ type: '3DSOLID', layer: 'Tags', acis: '' }] });
+    doc.add({ type: 'viewport', x: 0, y: 0, w: 9, h: 9, layer: '0', frz: ['Tags'], lov: { Tags: { color: 5 } } });
+  });
+  return doc;
+}
+const more = (doc) => { const m = doc.meta, j = m.laser, b = doc.blocks.get('Door'), v = doc.all().find((e) => e.type === 'viewport');
+  return { laser: j.layers.map((l) => l.name + ' ' + l.mode), order: j.order, hand: [j.starts[0].layer, j.tabAt[0].layer, j.vtext.marks[0].layer], group: m.layerGroups[0].layers, scale: m.designLayers, filters: m.selFilters.map((f) => f.value), solid: doc.solids[0].layer, block: [b.constr[0].layer, b.solids[0].layer], viewport: [v.frz, Object.keys(v.lov)] }; };
+const all = (n, laser, order, group, viewport) => ({ laser, order, hand: [n, n, n], group, scale: { [n]: { scale: 50 } }, filters: [n, 'Tags'], solid: n, block: [n, n], viewport });
+const FULL = more(full());
+{
+  const doc = full(); doc.setLayer('Tags', { name: 'Labels' });
+  same(more(doc), all('Labels', ['Labels cut', 'Notes off', '0 off'], ['Labels', 'Notes'], ['Labels', 'Doors'], [['Labels'], ['Labels']]), 'renamed: the laser settings, groups, filters, scales, solids and viewports follow');
+  doc.undo(); same(more(doc), FULL, 'one undo step');
+}
+{
+  const doc = full(); mergeLayers(doc, ['Tags'], 'Doors');
+  same(more(doc), all('Doors', ['Doors cut', 'Notes off', '0 off'], ['Doors', 'Notes'], ['Doors'], [[], []]), 'merged into a layer with no settings of its own: they go with it; its group and its viewport switches end');
+}
+{
+  const doc = full(); mergeLayers(doc, ['Tags'], 'Notes');
+  same([more(doc).laser, more(doc).order], [['Notes off', '0 off'], ['Notes']], 'merged into a layer with its own laser settings: those stay');
+}
+{
+  const doc = full(), r = translate(doc, [{ from: 'Tags', to: 'A-ANNO' }], []);
+  same([r.ok, more(doc)], [true, all('A-ANNO', ['A-ANNO cut', 'Notes off', '0 off'], ['A-ANNO', 'Notes'], ['A-ANNO', 'Doors'], [['Tags'], ['Tags']])], 'LAYTRANS: as a rename (viewports on a sheet follow too: laytrans.mjs)');
+}
+{
+  const doc = full(), std = { layers: [{ name: 'A-TAGS', color: 4, linetype: 'Continuous', lineweight: -3, plot: true, description: '' }], textStyles: [], dimStyles: [], linetypes: [] };
+  const r = fix(doc, std, { code: 'layer-extra', fix: 'move', args: { name: 'Tags' } }, { target: 'A-TAGS' });
+  same([r.ok, doc.layers.has('Tags'), where(doc), more(doc).laser[0], more(doc).solid], [true, false, { defs: ['A-TAGS', 'Notes'], placed: 'A-TAGS', insert: 'Doors', text: 'A-TAGS', hatch: 'Notes', state: ['0', 'A-TAGS', 'Notes', 'Doors'] }, 'A-TAGS cut', 'A-TAGS'], 'CHECKSTANDARDS, move: the same');
+}
+{   // a file whose layer table has other capitals than its objects and settings
+  const doc = full(); doc.change('X', () => { const s = doc.layerState(); s.list.find((l) => l.name === 'Tags').name = 'TAGS'; doc.setLayerState(s); });
+  doc.setLayer('TAGS', { name: 'Labels' });
+  same([where(doc).defs, where(doc).placed, where(doc).text, more(doc).laser[0], more(doc).solid], [['Labels', 'Notes'], 'Labels', 'Labels', 'Labels cut', 'Labels'], 'capitals do not count');
+}
+{   // the state knows a layer of the new name that is gone since
+  const doc = drawing(); doc.setLayer('Tags', { on: false }); saveState(doc, 'Off'); deleteLayer(doc, 'Notes'); doc.setLayer('Tags', { name: 'Notes' });
+  same(statesOf(doc).find((s) => s.name === 'Off').layers.filter((l) => l.name === 'Notes').map((l) => l.on), [false], 'a state that named a deleted layer like the new name: the renamed layer\'s own counts');
 }
 
 console.log(`${passed} passed, ${failed} failed`);
