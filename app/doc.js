@@ -68,7 +68,6 @@ import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: load(
 const LOG_OPS_MAX = 20000;   // 0.13 PERF.28: a step with more operations than this is logged as "everything changed" (noteVersion)
 const LOG_KEEP = 64;         // …and this many versions are kept
 const UNDO_STEPS = 500;      // what Undo keeps (dropOldSteps)
-const DROPPED = Object.freeze({ label: '', ops: Object.freeze([]), live: true });   // the place of an older step. live: in a live session its own list decides, as with an empty one
 export class Doc {
   /** (doc, ops) → void, run inside every change before it is recorded (add-ons, docs/ADDONS-SPEC.md §5.4); static, so a
    *  drawing swapped in from another tab (swapContent) keeps them. */
@@ -540,7 +539,7 @@ export class Doc {
   /** Undo steps recorded so far — pass to squash() to fold everything after it into one step. */
   mark() { return this.undoStack.length; }
   /**
-   * Undo keeps the last UNDO_STEPS steps. An older one is emptied and keeps its place, so a place in the list (a mark, or a length somebody
+   * Undo keeps the last UNDO_STEPS steps. An older one is emptied but keeps its place and its name, so a place in the list (a mark, or a length somebody
    * remembers) stays right. While a command or a script runs nothing is emptied, because all its steps become one at the end:
    * `const release = doc.hold()` before the mark, release() after the squash.
    */
@@ -551,7 +550,8 @@ export class Doc {
   }
   dropOldSteps() {
     if (this.held || this.blockEdit || this.refEdit) return;
-    for (let i = this.undoStack.length - UNDO_STEPS - 1; i >= 0 && this.undoStack[i] !== DROPPED; i--) this.undoStack[i] = DROPPED;
+    const st = this.undoStack;
+    for (let i = st.length - UNDO_STEPS - 1; i >= 0 && !st[i].dropped; i--) st[i] = { label: st[i].label, ops: [], dropped: true, live: true };   // live: in a live session its own list decides, as with an empty one
   }
   squash(mark, label) {
     if (this.undoStack.length - mark < 2) { if (this.undoStack.length > mark) this.undoStack[mark].label = label; return; }
@@ -559,14 +559,14 @@ export class Doc {
     this.undoStack.push({ label, ops: steps.flatMap((s) => s.ops), ...(steps.some((s) => s.live) ? { live: true } : {}) });
   }
 
-  get canUndo() { return this.undoStack.length > 0 && this.undoStack[this.undoStack.length - 1] !== DROPPED; }
+  get canUndo() { const top = this.undoStack[this.undoStack.length - 1]; return !!top && !top.dropped; }
   get canRedo() { return this.redoStack.length > 0; }
   undo() {
     if (this.liveHook) { const r = this.liveHook.undo('undo'); if (r !== undefined) return r; }   // live: your own work, per person
     const top = this.undoStack[this.undoStack.length - 1];
     if (top?.wall) { this.note(top.wall); return null; }   // MW.1335: a step Undo does not pass (a linked drawing edited in place and written)
     const step = this.undoStack.pop();
-    if (!step || step === DROPPED) return null;
+    if (!step || step.dropped) return null;
     try { this.rollback(step.ops); } catch (err) { this.undoStack.push(step); throw err; }   // a failed Undo uses up no step
     this.redoStack.push(step);
     this.liveHook?.undone(step, 'undo');

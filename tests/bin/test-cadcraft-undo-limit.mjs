@@ -17,7 +17,7 @@ const load = (f) => import(pathToFileURL(path.join(APP, f)).href);
 const { Doc } = await load('doc.js');
 const Cmd = await load('commands.js');
 await load('cmdline-cmds.js');
-const { runInput, insertBlock } = await load('agents.js');
+const { runInput, insertBlock, undoSteps } = await load('agents.js');
 const { stackRollback } = await load('host.js');
 const { mountUndoHook } = await load('undo-hook.js');
 const { installLisp } = await load('lisp/install.js');
@@ -77,9 +77,14 @@ for (const n of [3, 500, 900]) {   // what remembers a place in the list while n
   const { doc, eng, host } = start(1), sent = [];
   const rep = mountUndoHook({ doc, engine: eng, host, win: { dispatchEvent: (e) => sent.push(e.detail.data) } });
   for (let i = 0; i < 700; i++) doc.change('USER', () => doc.add({ type: 'point', x: i, y: 1, layer: '0' }));
+  same(doc.undoStack.length === 701 && doc.undoStack.every((s) => s.label), true, 'the list keeps the names of all steps');
   const last = sent[sent.length - 1];
   same([sent.length, last.depth], [700, 701], 'every step is told, past 500 too');
   same([rep.onMessage('undo.run', { step: last.step }), rep.onMessage('undo.probe').step], [{ ok: true }, sent[698].step], 'and can be undone from there, one after the other');
+  let n = 1; while (rep.onMessage('undo.run', {}).ok) n++;
+  same([n, doc.count()], [500, 201], 'as far as Undo goes, and not further');
+  for (let i = 0; i < 510; i++) doc.change('USER', () => doc.add({ type: 'point', x: i, y: 1, layer: '0' }));
+  same([undoSteps(doc, 480, { any: true }).length, undoSteps(doc, 100, { any: true }).length], [480, 20], 'an assistant that asks for more steps than there are gets those there are');
 }
 
 console.log(`${passed} passed, ${failed} failed`);

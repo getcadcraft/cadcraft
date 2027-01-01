@@ -462,7 +462,7 @@ export function undoSteps(doc, steps = 1, { any = false, prefix = 'Assistant: ' 
   const undone = [];
   for (let i = 0; i < steps; i++) {
     const top = doc.undoStack[doc.undoStack.length - 1];
-    if (!top) break;
+    if (!doc.canUndo) break;
     if (!any && prefix && !String(top.label).startsWith(prefix)) break;
     undone.push(doc.undo());
   }
