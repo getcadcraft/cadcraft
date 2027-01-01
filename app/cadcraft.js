@@ -338,6 +338,7 @@ import { installGripActions } from './grip-actions-ui.js';   // MW.1217
 import { installPlineGrips } from './pline-grips-ui.js';   // MW.191: a polyline's side grips and grip menu (loads pline-grips.js)
 import { mountCadKeysPaste } from './cadui-keys-paste.js';
 import { newLayerName } from './layernames.js';
+import { findLayer } from './layermove.js';
 import { mountCadLayers } from './cadui-layers.js';
 import { mountCadFacts } from './cadui-facts.js';
 import { mountCadLayoutBars } from './cadui-layout-bars.js';
@@ -1612,7 +1613,8 @@ function init(root) {
     e.preventDefault();
     const name = ui.layerName.value.trim();
     if (!name) return;
-    if (doc.layers.has(name)) { status(t('app.layer.exists', { name })); return; }
+    const here = findLayer(doc, name);   // `WALLS` is the layer Walls
+    if (here !== null) { status(t('app.layer.exists', { name: here })); return; }
     doc.setLayer(name, { color: 7 }, { current: true });   // one undo step
     ui.layerName.value = '';
     ui.layerForm.hidden = true;
