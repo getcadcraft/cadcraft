@@ -58,6 +58,17 @@ const layers = (h) => [...h.doc.layers.keys()], blocks = (h) => [...h.doc.blocks
 { const h = await lisp('(command "_.-LAYER" "_P" "_N" "Old,Older" "_P" "_P" "Older" "")'); same([h.fine, h.doc.layers.get('Old').plot, h.doc.layers.get('Older').plot, h.doc.layers.get('Walls').plot], [true, false, true, true], 'Plot: no and yes'); }
 { const h = await lisp('(command "_.-LAYER" "_M" "New one" "_C" "5" "" "_L" "Continuous" "" "")'); same([h.fine, h.doc.current.layer, h.doc.layers.get('New one').color], [true, 'New one', 5], 'Make, Color and Ltype go on as before'); }
 
+{   // routines and scripts that give no Yes or No: all of it goes off, as before, and what follows is not taken as the answer
+  const h = await lisp('(command "_.-LAYER" "_OFF" "*" "")'); same([h.fine, off(h).length], [true, 4], 'LISP: OFF * alone');
+  const g = await lisp('(command "_.-LAYER" "_OFF" "0" "_S" "Walls" "")'); same([g.fine, off(g), g.doc.current.layer], [true, ['0'], 'Walls'], 'LISP: OFF 0, then Set');
+  const n = await lisp('(command "_.-LAYER" "_OFF" "0" "_N" "Fresh" "")'); same([n.fine, off(n), n.doc.layers.has('Fresh')], [true, ['0'], true], 'LISP: OFF 0, then New and a name');
+  const o = await lisp('(command "_.-LAYER" "_OFF" "0" "_N" "_S" "Walls" "")'); same([o.fine, off(o), o.doc.current.layer], [true, [], 'Walls'], 'LISP: OFF 0, No, then Set');
+  const s = await script('-LAYER\nOFF\n*\n\nLINE\n0,5\n9,5\n\n'); same([off(s).length, s.doc.all().length, s.r.waiting], [4, 3, null], 'a script: OFF * alone');
+  const y = await script('-LAYER OFF * Y \nLINE 0,5 9,5 \n'); same([off(y).length, y.doc.all().length, y.r.waiting], [4, 3, null], 'a script: OFF * Y');
+  const w = await script('-LAYER OFF * ON Walls S Walls \nLINE 0,5 9,5 \n'); same([off(w), w.doc.current.layer, w.doc.all().length], [['0', 'Old', 'Older'], 'Walls', 3], 'a script: OFF *, ON, Set');
+  const a = start(); a.doc.setLayer('0', { on: false }); await typed(['-LAYER', 'OFF', '0', ''], a); same([off(a), a.ask], [['0'], ''], 'the current layer already off: no question');
+}
+
 // -PURGE in routines
 { const h = await lisp('(command "_.-PURGE" "_LA" "*" "_N")'); same([h.fine, layers(h), blocks(h)], [true, ['0', 'Walls'], ['Door', 'Spare', 'Extra']], 'layers only'); h.eng.run('U'); await wait(5); h.eng.run('U'); await wait(5); same(layers(h), ['0', 'Walls', 'Old', 'Older'], 'undo brings them back'); }
 { const h = await lisp('(command "_.-PURGE" "_LA" "Old" "_Y" "_Y")'); same([h.fine, layers(h)], [true, ['0', 'Walls', 'Older']], 'one name, asked and answered Yes'); }
@@ -75,6 +86,14 @@ const layers = (h) => [...h.doc.layers.keys()], blocks = (h) => [...h.doc.blocks
 { const h = await script('-PURGE\nL\n0,5\n9,5\n\n'); same([layers(h).length, blocks(h), h.doc.all().length], [4, ['Door'], 3], 'a script that draws a line next: blocks only, and the line'); }
 { const h = await script(['-PURGE', 'LA', '*', 'N']); same([layers(h), h.eng.ahead ?? null], [['0', 'Walls'], null], 'answers as a list; nothing is left behind'); }
 { const h = await script('-PURGE'); same([blocks(h), layers(h).length], [['Door'], 4], 'a script with -PURGE alone'); }
+
+{ const h = await script('-PURGE A  N'); same([layers(h), blocks(h)], [['0', 'Walls'], ['Door']], 'a script: two spaces for every name'); }
+{ const h = await script('-PURGE\nLA * N\nLINE 0,5 9,5 \n'); same([layers(h), h.doc.all().length], [['0', 'Walls'], 3], 'a script: the answers on the next line'); }
+{ const h = start(); h.doc.addLayer({ name: 'My layer' }); await script('-PURGE LA "My layer" N', h); same(layers(h), ['0', 'Walls', 'Old', 'Older'], 'a script: a name in quotes'); }
+{   // -PURGE, then BLOCK on a name there is: redefine it
+  const h = await lisp('(command "_.LINE" "20,0" "22,0" "") (command "_.-PURGE" "_B" "Door" "_Y" "20,0" (entlast) "")'); same([blocks(h), h.doc.blocks.get('Door').entities.length, h.doc.blocks.get('Door').entities[0].x2], [['Door'], 1, 22], 'LISP: -PURGE, then BLOCK with a point');
+}
+{ const h = start(); h.eng.ahead = () => []; await typed(['PURGE'], h); same([blocks(h), h.host.windows], [['Door'], 0], 'PURGE in a toolbar button: no window, as the Help says'); }
 
 // typed by a person
 { const h = await typed(['-PURGE']); same([blocks(h), h.ask], [['Door'], ''], '-PURGE asks nothing'); }

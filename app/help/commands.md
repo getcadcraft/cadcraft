@@ -621,7 +621,7 @@ Aliases: `P`. Moves the view by two points (`Specify base point or displacement`
 
 ### -LAYER
 
-Aliases: `-LA`. Makes and changes layers by typed prompts, with no window: `[?/Make/Set/New/ON/OFF/Color/Ltype/LWeight/Freeze/Thaw/LOck/Unlock/Plot]`, until {{key:Enter}}. Names take commas and `*`. `OFF` asks before it turns the current layer off. `Color` takes `1` to `255`, a name, `r,g,b`, or `T` and then `r,g,b`. See [Coordinate and distance entry](topic:coordinate-entry).
+Aliases: `-LA`. Makes and changes layers by typed prompts, with no window: `[?/Make/Set/New/ON/OFF/Color/Ltype/LWeight/Freeze/Thaw/LOck/Unlock/PLot]`, until {{key:Enter}}. Names take commas and `*`. `OFF` asks before it turns the current layer off. `Color` takes `1` to `255`, a name, `r,g,b`, or `T` and then `r,g,b`. See [Coordinate and distance entry](topic:coordinate-entry).
 
 ## Clipboard
 
@@ -1118,6 +1118,7 @@ Aliases: `I`, `DDINSERT`.
 
 - `Enter block name or [File/Library] <last block>` (case does not matter). `F` asks for a DWG or DXF, then the whole drawing or one of its blocks; a name already used asks {{ui:Keep existing}} or {{ui:Rename}}. `L` opens the library panel.
 - `Specify insertion point [Scale/Rotate]`. `S` asks `Specify scale factor`, `R` asks `Specify rotation angle`. What you type lasts until that insert is placed: every new insert starts at rotation 0 and scale 1.
+- `-INSERT` asks in a script's order: block name, insertion point, X scale factor, Y scale factor (default: the X factor), rotation angle, then the attributes. `S` or `R` before the point answers the scale or the rotation there, and it is not asked again. `INSERT` in a LISP routine does the same.
 - When the block already stands next to objects that repeat elsewhere without it, a line says how many places are suggested and the prompt gains `suGgested`: `G` shows them; click near one to put the block there, `A` for all of them, {{key:Enter}} to go back. They take the rotation of their neighbors and default attribute values. Drawings over 20,000 objects in the open space are not searched.
 - Then `Enter <prompt> (<TAG>) <default>` for each attribute the block asks for. See [Block attributes](topic:attributes).
 
@@ -1448,7 +1449,7 @@ Aliases: `LA`. Jumps to the {{ui:Layers}} panel.
 
 ### LINETYPE, LWEIGHT, LTSCALE
 
-{{cmd:LINETYPE}} (`LT`) opens the {{ui:Linetype manager}} (list with previews, {{ui:Load…}} and {{ui:Save to file…}} for `.lin` files, {{ui:New…}}, {{ui:Delete}}, {{ui:Add ready set}}, {{ui:Make current}}; see [Linetypes with text and shapes](topic:units-papers-scales#linetypes-with-text-and-shapes)). `-LINETYPE` (`-LT`) asks at the command line, for scripts: `Enter linetype for new objects` — `ByLayer`, `ByBlock` or a name (`?` lists them: Continuous, the drawing's own, and DASHED, HIDDEN, CENTER, PHANTOM, DOT, DASHDOT, BORDER, DIVIDE with their `2` (half) and `X2` (double) sizes). {{cmd:LWEIGHT}} (`LW`): the lineweight for new objects in mm, or `ByLayer`, `ByBlock`, `Default`. {{cmd:LTSCALE}} (`LTS`): the drawing's linetype scale (undoable). {{cmd:LWDISPLAY}} (`LWT`): `Show lineweights [ON/OFF]` — the same as the {{ui:LWT}} button in the status bar. See [Line weights and linetypes](topic:units-papers-scales#line-weights-and-linetypes).
+{{cmd:LINETYPE}} (`LT`) opens the {{ui:Linetype manager}} (list with previews, {{ui:Load…}} and {{ui:Save to file…}} for `.lin` files, {{ui:New…}}, {{ui:Delete}}, {{ui:Add ready set}}, {{ui:Make current}}; see [Linetypes with text and shapes](topic:units-papers-scales#linetypes-with-text-and-shapes)). `-LINETYPE` (`-LT`) asks at the command line, for scripts (`S`, Set, before the name is taken; `L`, Load, asks for names and a file, and says which linetypes are ready): `Enter linetype for new objects` — `ByLayer`, `ByBlock` or a name (`?` lists them: Continuous, the drawing's own, and DASHED, HIDDEN, CENTER, PHANTOM, DOT, DASHDOT, BORDER, DIVIDE with their `2` (half) and `X2` (double) sizes). {{cmd:LWEIGHT}} (`LW`): the lineweight for new objects in mm, or `ByLayer`, `ByBlock`, `Default`. {{cmd:LTSCALE}} (`LTS`): the drawing's linetype scale (undoable). {{cmd:LWDISPLAY}} (`LWT`): `Show lineweights [ON/OFF]` — the same as the {{ui:LWT}} button in the status bar. See [Line weights and linetypes](topic:units-papers-scales#line-weights-and-linetypes).
 
 {{cmd:SHOWPLOTSTYLES}} (`PSSHOW`): `Show plot styles [ON/OFF]` — the same as the {{ui:Plot styles}} button in the status bar. See [Show plot styles on screen](topic:plot-pdf#show-plot-styles-on-screen).
 

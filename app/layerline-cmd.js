@@ -27,7 +27,13 @@ const text = async (c, key, opts = {}) => String(await c.string(t(key, opts.vars
 
 async function layerLine(c) {
   const o = (key, label) => ({ key, label: t('cmd.layerline.opt.' + label.toLowerCase()), en: label });
-  const options = [{ key: '?', label: '?' }, o('M', 'Make'), o('S', 'Set'), o('N', 'New'), o('ON', 'ON'), o('OFF', 'OFF'), o('C', 'Color'), o('L', 'Ltype'), o('LW', 'LWeight'), o('F', 'Freeze'), o('T', 'Thaw'), o('LO', 'LOck'), o('U', 'Unlock'), o('P', 'Plot')];
+  const options = [{ key: '?', label: '?' }, o('M', 'Make'), o('S', 'Set'), o('N', 'New'), o('ON', 'ON'), o('OFF', 'OFF'), o('C', 'Color'), o('L', 'Ltype'), o('LW', 'LWeight'), o('F', 'Freeze'), o('T', 'Thaw'), o('LO', 'LOck'), o('U', 'Unlock'), o('PL', 'PLot'), ...(c.engine.ahead ? [{ key: 'P', label: 'Plot', hidden: true }] : [])];   // P: what routines write; typed by a person it may be another option in their language
+  /** Before the current layer goes off: a person is asked; a routine or a script only when Yes or No is its next answer (N before a name is New). */
+  const asks = () => {
+    if (!c.engine.ahead) return true;
+    const [a, b] = c.engine.ahead().map((s) => (typeof s === 'string' ? s.trim().replace(/^_/, '').toUpperCase() : 0));
+    return /^(Y|YES|NO)$/.test(a) || (a === 'N' && (!b || options.some((x) => x.key === b || x.en?.toUpperCase() === b)));
+  };
   c.print(t('cmd.layerline.current', { name: c.doc.current.layer }));
   const make = (name) => {
     if (BAD_NAME.test(name) || name.length > 255) { c.print(t('cmd.layerline.badname', { name })); return null; }
@@ -74,7 +80,7 @@ async function layerLine(c) {
         const n = /^default$/i.test(want) ? -3 : Number(want);   // mm
         if (!want || (n !== -3 && !LINEWEIGHTS.includes(n))) { c.print(t('cmd.layerline.badweight')); continue; }
         patch = { lineweight: n };
-      } else if (k === 'P') {
+      } else if (k === 'P' || k === 'PL') {
         const a = await c.keyword(t('cmd.layerline.plot'), { options: [o('P', 'Plot'), o('N', 'Noplot')], default: 'P' });
         patch = { plot: (a?.option ?? 'P') !== 'N' };
       } else patch = { ON: { on: true }, OFF: { on: false }, F: { frozen: true }, T: { frozen: false }, LO: { locked: true }, U: { locked: false } }[k];
@@ -82,7 +88,7 @@ async function layerLine(c) {
       const names = await text(c, 'cmd.layerline.which', { default: c.doc.current.layer });
       for (const n of matching(c, names || c.doc.current.layer)) {
         if (patch.frozen && n === c.doc.current.layer) { c.print(t('cmd.layerline.nofreeze', { name: n })); continue; }
-        if (patch.on === false && n === c.doc.current.layer) {   // what is drawn next would not be seen: asked first, as routines expect
+        if (patch.on === false && n === c.doc.current.layer && c.doc.layers.get(n).on !== false && asks()) {   // what is drawn next would not be seen: asked first, as routines expect
           const a = await c.keyword(t('cmd.layerline.offcurrent', { name: n }), { options: [{ key: 'Y', label: t('opt.yes'), en: 'Yes' }, { key: 'N', label: t('opt.no'), en: 'No' }], default: 'N' });
           if ((a?.option ?? 'N') !== 'Y') continue;
         }
