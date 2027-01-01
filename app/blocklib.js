@@ -18,7 +18,7 @@
  *   drawingFiles(entries)                → the .dwg / .dxf names of a folder listing, sorted
  *   cleanStore(raw)                      → { view: 'list' | 'grid', recent: [names], folders: [paths], files: [paths] }
  */
-import { planCopy, blockNameFromFile } from './blockcopy.js';
+import { planCopy, blockNameFromFile, namesHere, spelledHere } from './blockcopy.js';
 
 export const BLOCKLIB_STORE = 'cadcraft.blocklib';
 export const RECENT_MAX = 24;
@@ -93,12 +93,14 @@ export function clashPolicy(doc, drawing, pick) {
   const plan = planCopy(doc, drawing, pick.whole ? { whole: pick.whole } : { block: pick.block });
   if (!plan.clashes.length) return { plan, onClash: null };
   const src = new Map((drawing.blocks || []).map((b) => [b.name, b]));
+  const here = namesHere(doc.blocks, src), root = namesHere(doc.blocks), as = spelledHere(doc, drawing);   // the block, or its layers, may be here in other capitals
   const same = plan.clashes.every((n) => {
     if (plan.whole && n === plan.root) {
-      const model = (drawing.entities || []).filter((e) => e.type !== 'viewport');
-      return sameDefinition(doc.blocks.get(n), { base: plan.base || { x: 0, y: 0 }, entities: model });
+      const model = (drawing.entities || []).filter((e) => e.type !== 'viewport').map(as);
+      return sameDefinition(doc.blocks.get(root(n)), { base: plan.base || { x: 0, y: 0 }, entities: model });
     }
-    return sameDefinition(doc.blocks.get(n), src.get(n));
+    const b = src.get(n);
+    return sameDefinition(doc.blocks.get(here(n)), { ...b, entities: b.entities?.map(as), attdefs: b.attdefs?.map(as) });
   });
   return { plan, onClash: same ? 'keep' : null };
 }
