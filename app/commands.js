@@ -1075,6 +1075,21 @@ def('LINE', ['L'], async (c) => {
   }
 }, { helpKey: 'cmd.line.straight_segments_each_own' });
 
+/** The widths a polyline was drawn with (sw / ew on the vertex a segment starts from) as the drawing keeps them: none, one `w` for all, or each segment's own. */
+function drawnWidths(pts, closed) {
+  const segs = closed ? pts : pts.slice(0, -1);
+  if (!segs.some((p) => p.sw > 0 || p.ew > 0)) return { pts: pts.map(({ sw, ew, ...p }) => p) };
+  const w = segs[0].sw;
+  if (segs.every((p) => p.sw === w && p.ew === w)) return { pts: pts.map(({ sw, ew, ...p }) => p), w };
+  return { pts: pts.map((p) => ({ ...p, sw: p.sw || 0, ew: p.ew || 0 })) };
+}
+/** PLINE's Width (half = 1) and Halfwidth (half = 2): the starting and the ending width, typed or picked from `base`. → [start, end], both full widths */
+async function askWidths(c, half, base, now) {
+  const ask = async (key, def) => { for (;;) { const v = await c.distance(t(key), { base, default: def / half }); if (v >= 0) return v * half; c.print(t('cmd.pline.width_negative')); } };
+  const a = await ask(half === 2 ? 'cmd.pline.halfwidth_start' : 'cmd.pline.width_start', now);
+  return [a, await ask(half === 2 ? 'cmd.pline.halfwidth_end' : 'cmd.pline.width_end', a)];
+}
+
 def('PLINE', ['PL'], async (c) => {
   let start;
   for (;;) {   // PLAN2D.6: Fill on the first prompt too (a closed polyline gets the fill; fill-edit.js)
@@ -1086,6 +1101,8 @@ def('PLINE', ['PL'], async (c) => {
   let elevSaid = false;   // s-3341: a polyline lies flat, at the first point's height
   let mode = 'line';
   let closed = false;
+  let sw = 0, ew = 0;   // Width, Halfwidth: the next segment's; the ones after it go on with its ending width
+  const wide = (p) => { if (sw > 0 || ew > 0) { p.sw = sw; p.ew = ew; } else { delete p.sw; delete p.ew; } return p; };
   const tangent = () => {   // direction at the end of the last segment
     if (pts.length < 2) return null;
     const p = pts[pts.length - 2], q = pts[pts.length - 1];
@@ -1099,29 +1116,31 @@ def('PLINE', ['PL'], async (c) => {
     let phi = normAngle(angleOf(p, q) - t); if (phi > Math.PI) phi -= TAU;
     return Math.tan(phi / 2);
   };
-  const shape = (extra) => ({ type: 'poly', closed: false, pts: extra ? [...pts.slice(0, -1), { ...pts[pts.length - 1], b: extra.b }, { x: extra.x, y: extra.y, b: 0 }] : pts });
-  const finish = () => { if (pts.length >= 2) addFilledShape(c, ent(c, { type: 'poly', pts, closed, ...zOf('z', start.z) }), 'PLINE'); };   // PLAN2D.6: a closed one takes the fill that was set
+  const shape = (extra) => ({ type: 'poly', closed: false, ...drawnWidths([...pts.slice(0, -1), wide({ ...pts[pts.length - 1], b: extra.b }), { x: extra.x, y: extra.y, b: 0 }], false) });
+  const finish = () => { if (pts.length >= 2) addFilledShape(c, ent(c, { type: 'poly', ...drawnWidths(pts, closed), closed, ...zOf('z', start.z) }), 'PLINE'); };   // PLAN2D.6: a closed one takes the fill that was set
   try { for (;;) {
     const last = pts[pts.length - 1];
     c.engine.chain = mode === 'line' ? pts : null;   // EG.54: the points so far, for the ghost of the next one
     c.preview((cur) => [shape({ x: cur.x, y: cur.y, b: mode === 'arc' ? arcBulge(last, cur) : 0 })]);
     const options = mode === 'line'
-      ? [opt('A', 'Arc'), ...(pts.length > 2 ? [opt('C', 'Close')] : []), opt('U', 'Undo'), fillOption()]
-      : [opt('L', 'Line'), ...(pts.length > 2 ? [opt('CL', 'CLose')] : []), opt('U', 'Undo'), fillOption()];
+      ? [opt('A', 'Arc'), ...(pts.length > 2 ? [opt('C', 'Close')] : []), opt('H', 'Halfwidth'), opt('U', 'Undo'), opt('W', 'Width'), fillOption()]
+      : [opt('L', 'Line'), ...(pts.length > 2 ? [opt('CL', 'CLose')] : []), opt('H', 'Halfwidth'), opt('U', 'Undo'), opt('W', 'Width'), fillOption()];
     const p = await c.point(mode === 'line' ? t('cmd.line.specify_next_point') : t('cmd.pline.specify_endpoint_arc'), { base: last, options, none: true });
     if (!p) break;
     if (p.option === 'F') { c.preview(null); await askFillStyle(c); continue; }   // PLAN2D.6
     if (p.option === 'A') { mode = 'arc'; continue; }
     if (p.option === 'L') { mode = 'line'; continue; }
-    if (p.option === 'U') { if (pts.length > 1) { pts.pop(); pts[pts.length - 1].b = 0; c.engine.lastPoint = pts[pts.length - 1]; } continue; }
+    if (p.option === 'W' || p.option === 'H') { [sw, ew] = await askWidths(c, p.option === 'H' ? 2 : 1, last, sw); continue; }
+    if (p.option === 'U') { if (pts.length > 1) { pts.pop(); const q = pts[pts.length - 1]; q.b = 0; sw = q.sw || 0; ew = q.ew || 0; c.engine.lastPoint = q; } continue; }
     if (p.option === 'C' || p.option === 'CL') {
       if (mode === 'arc') last.b = arcBulge(last, pts[0]);
-      closed = true; break;
+      wide(last); closed = true; break;
     }
     if (dist(last, p) < 1e-12) continue;
     if (p.z !== undefined && Math.abs(p.z - (start.z || 0)) > 1e-12 && !elevSaid) { elevSaid = true; c.print(t('cmd.point3.elevation')); }
     last.b = mode === 'arc' ? arcBulge(last, p) : 0;
-    pts.push({ x: p.x, y: p.y, b: 0 });
+    wide(last); sw = ew;
+    pts.push(wide({ x: p.x, y: p.y, b: 0 }));
   } } catch (err) {
     if (err instanceof Cancel) finish();   // s-3283: Esc (or another command) keeps the segments already placed, as LINE does
     throw err;
