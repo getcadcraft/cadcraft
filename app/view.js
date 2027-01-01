@@ -1127,7 +1127,7 @@ export class View {
   /** MW.90: with Hide, what REFEDIT leaves outside its working set is not snapped to either. */
   refHidden(e) { return !!this.doc.refEdit && restMode(this.insideSet, 'ref') === 'hide' && this.doc.refFaded(e); }
   /** ORS.28: may a click reach this object? What can be edited; and, when the setting allows it and no command is asking (`strict`), objects held back by a locked layer alone. */
-  orsPickable(e, strict = false) { return this.doc.editable(e) || (!strict && !!this.orsPickLocked && this.doc.lockedOnly(e)); }
+  orsPickable(e, strict = false) { return this.doc.editable(e) || ((strict === 'locked' || (!strict && !!this.orsPickLocked)) && this.doc.lockedOnly(e)); }   // 'locked': a command that asks for one (LAYULK)
 
   /** The cache of the open space. */
   ensureCache() { return this.cacheOf(this.doc.space); }

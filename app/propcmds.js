@@ -109,10 +109,10 @@ const CHANGES = {
 };
 
 /** The objects to change: the selection, without what is on a locked layer (said). Fixed here, so moving them onto a locked layer does not stop the next option. */
-async function changeable(c) {
+export async function changeable(c, prompt) {
   const locked = (id) => { const e = c.doc.get(id); return !!e && !c.doc.editable(e); };
   let n = [...c.host.selection].filter(locked).length;   // select() takes these out of a selection made beforehand
-  const picked = await c.select();
+  const picked = await c.select(prompt);
   const ids = [...picked].filter((id) => c.doc.get(id) && !locked(id));
   n += [...picked].filter(locked).length;
   if (n) c.print(t('props.locked', { n }));
