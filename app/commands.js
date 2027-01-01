@@ -172,10 +172,10 @@ export class Engine {
     if (VIEW_CMDS.has(cmd.name) && this.running && !VIEW_CMDS.has(this.running) && this.canTransparent) return this.transparent(cmd.name);
     if (this.running) { const view = this.escapeView() ? this.viewDone : null; if (view) await view; this.escape(); await this.done; }
     this.fromScript = fromScript;
-    if (!cmd.noRepeat) this.last = cmd.name;
+    if (!cmd.noRepeat) this.last = /^[_.']*-/.test(name) ? String(name).toUpperCase().replace(/^[_.']+/, '') : cmd.name;   // -INSERT again, not INSERT
     this.running = cmd.name;
     this.rawReset();   // MW.411
-    this.invoked = String(name).toUpperCase();   // as typed: -HATCH is the command line only, HATCH opens its panel
+    this.invoked = String(name).toUpperCase().replace(/^[_.']+(?=-)/, '');   // as typed (_.-HATCH is -HATCH): -HATCH is the command line only, HATCH opens its panel
     this.host.onCommand?.(cmd.name);
     if (!cmd.quiet) this.host.print(t('cmd.echo', { name: cmd.name }));   // MW.179: an internal step (the right-button drag) is not echoed
     const release = cmd.tool ? null : this.doc.hold?.();   // its first step stays where `mark` says, however many it makes
@@ -4595,6 +4595,7 @@ function nests(doc, inner, name, depth = 0) {
 export const namedBlocks = (doc) => [...doc.blocks.keys()].filter((n) => !n.startsWith('*')).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
 def('INSERT', ['I', 'DDINSERT'], async (c) => {
+  const line = String(c.engine.invoked || '').startsWith('-');   // -INSERT, and INSERT in a routine: the scales and the rotation come after the point
   const names = namedBlocks(c.doc);
   if (!names.length) c.print(t('cmd.insert.drawing_has_no_blocks'));
   let name, scale = null, attrs = null, libItem = null;
@@ -4627,7 +4628,7 @@ def('INSERT', ['I', 'DDINSERT'], async (c) => {
     else c.print(t('cmd.insert.noblock', { name, list: (names.slice(0, 30).join(', ') || t('cmd.none')) + (names.length > 30 ? ' …' : '') }));
   }
   c.engine.lastBlock = name;
-  const placed = await placeBlock(c, name, { scale, attrs });
+  const placed = await placeBlock(c, name, { scale, attrs, line });
   if (placed && libItem) c.host.libraryPlaced?.(libItem, placed);
 }, { helpKey: 'cmd.insert.help' });
 
@@ -4641,26 +4642,35 @@ def('LIBRARY', ['LIB'], async (c) => {
  * (definitions that are not constant or preset), each with its default. → the new insert, or null.
  */
 export const insertHooks = { suggest: null };   // ORS.24: (c, name) → null | { option, run() } — places where the block's neighbors repeat (smartblocks-cmd.js)
-export async function placeBlock(c, name, { scale = null, attrs = null, rot: rot0 = 0, layer = null } = {}) {   // MW.238: a tool palette's own rotation and layer
+export async function placeBlock(c, name, { scale = null, attrs = null, rot: rot0 = 0, layer = null, line = false } = {}) {   // MW.238: a tool palette's own rotation and layer
   const blk = c.doc.blocks.get(name);
   const sug = insertHooks.suggest ? insertHooks.suggest(c, name) : null;   // ORS.24
   // FX.839: every INSERT starts at rotation 0 and scale 1 (a drafter does not keep a record of the last angle); what is typed with S / R lasts to the end of this command only
-  let sc = scale ?? 1, rot = normAngle(rot0 || 0);
+  let sc = scale ?? 1, rot = normAngle(rot0 || 0), scY = null, given = '';
   const values = { ...defaultAttrs(blk), ...(attrs || {}) };
   for (;;) {
     c.preview((cur) => [{ type: 'insert', layer: layer || c.doc.current.layer, block: name, x: cur.x, y: cur.y, sx: sc, sy: sc, rot, attrs: values }]);
     const p = await c.point(t('cmd.pasteclip.specify_insertion_point'), { options: [opt('S', 'Scale'), opt('R', 'Rotate'), ...(sug && sug.count() ? [sug.option] : [])] });
     if (sug && p.option === sug.option.key) { const made = await sug.run(); if (made) return made; continue; }   // ORS.24
-    if (p.option === 'S') { const v = await c.number(t('cmd.scale.specify_scale_factor'), { default: sc }); if (v) sc = v; continue; }
-    if (p.option === 'R') { const a = await c.angle(t('cmd.mtext.rot'), { default: rot, ucs: true }); rot = normAngle(a ?? 0); continue; }
+    if (p.option === 'S') { const v = await c.number(t('cmd.scale.specify_scale_factor'), { default: sc }); if (v) sc = v; given += 'S'; continue; }
+    if (p.option === 'R') { const a = await c.angle(t('cmd.mtext.rot'), { default: rot, ucs: true }); rot = normAngle(a ?? 0); given += 'R'; continue; }
+    if (line) {   // in the order scripts and routines answer: X scale, Y scale, rotation; what S or R gave before the point is not asked again
+      const show = () => c.preview(() => [{ type: 'insert', layer: layer || c.doc.current.layer, block: name, x: p.x, y: p.y, sx: sc, sy: scY ?? sc, rot, attrs: values }]);
+      const factor = async (key, def) => { for (;;) { show(); const v = await c.number(t(key), { default: def, rest: true }); if (v) return v; c.print(t('dsmall.minsert.err.scale')); } };
+      if (!given.includes('S')) {   // a file in other units: the factors count on top of its own scale
+        const unit = sc, x = await factor('cmd.insert.xscale', 1);
+        sc = x * unit; scY = (await factor('cmd.insert.yscale', x)) * unit;
+      }
+      if (!given.includes('R')) { rot = normAngle(rot0 || activeUcs(c.doc)?.ang || 0); show(); rot = normAngle((await c.angle(t('cmd.mtext.rot'), { default: rot, base: p, ucs: true, rest: true })) ?? 0); }   // 0 is along the UCS, typed or not
+    }
     c.preview(null);
     for (const d of blk?.attdefs || []) {
-      if (d.constant || d.preset) continue;
+      if (d.constant || d.preset || (line && c.engine.attreq === 0)) continue;   // a routine's (setvar "ATTREQ" 0): the defaults, unasked
       const shown = d.ml ? mlOut(values[d.tag] ?? '') : values[d.tag];   // MW.1462: a multiline value shows its breaks as \P
       const v = await c.string('Enter ' + (d.prompt || d.tag).replace(/[:\s]+$/, '') + ' (' + d.tag + ')', { default: shown || undefined });
       values[d.tag] = d.ml ? (v.trim() === '' || v === shown ? values[d.tag] ?? '' : mlIn(v.trim())) : oneLine(v.trim() === '' ? values[d.tag] ?? '' : v.trim());
     }
-    const e = ent(c, { type: 'insert', block: name, x: p.x, y: p.y, sx: sc, sy: sc, rot, ...(layer ? { layer } : {}) });
+    const e = ent(c, { type: 'insert', block: name, x: p.x, y: p.y, sx: sc, sy: scY ?? sc, rot, ...(layer ? { layer } : {}) });
     if (blk?.attdefs?.length || Object.keys(values).length) e.attrs = values;
     return c.add(e);
   }

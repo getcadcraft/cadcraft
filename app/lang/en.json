@@ -6725,6 +6725,8 @@
   "cmd.text.help": "Single-line text; Enter starts the next line",
   "cmd.copyclip.help": "Copy objects to the clipboard (Ctrl+C); PASTECLIP places them",
   "cmd.block.noobjects": "No objects selected; nothing made.",
+  "cmd.insert.xscale": "Specify X scale factor",
+  "cmd.insert.yscale": "Specify Y scale factor",
   "cmd.insert.help": "Place a block (S scale, R rotate); F from a DWG/DXF file, L from the library",
   "cmd.vpview.pick": "Pick a window on the model; the viewport will show it at the largest standard scale that fits.",
   "app.save.dxf.about": "The oldest, most widely read exchange format: almost any CAD, CNC or drawing program opens it. Keeps the first sheet with its viewports (and CadCraft's other sheets); simplifies newer things such as filled hatches and long text.",
