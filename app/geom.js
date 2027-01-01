@@ -2475,7 +2475,7 @@ function dedupe(pts, closed) {
   const out = [];
   for (const v of pts) {
     const last = out[out.length - 1];
-    if (last && dist(last, v) <= 1e-9) { last.b = v.b || 0; if (v.sw !== undefined || v.ew !== undefined) { last.sw = v.sw; last.ew = v.ew; } continue; }
+    if (last && dist(last, v) <= 1e-9) { last.b = v.b || 0; for (const k of ['sw', 'ew']) if (v[k] === undefined) delete last[k]; else last[k] = v[k]; continue; }
     out.push(v);
   }
   if (closed && out.length > 1 && dist(out[0], out[out.length - 1]) <= 1e-9) out.pop();
@@ -2666,7 +2666,13 @@ function unfilletPoly(e) {
   }
   if (!at.size) return { e, n: 0 };
   const pts = [];
-  v.forEach((p, k) => { if (drop.has(k)) return; pts.push(at.has(k) ? { x: at.get(k).x, y: at.get(k).y, b: 0, ...partWidths(e, v[(k + 1) % n]) } : { ...p }); });
+  v.forEach((p, k) => {
+    if (drop.has(k)) return;
+    // the segment that starts here, as it was, and how far it now reaches past its two ends: a taper goes on to the corner
+    const x = at.get(k), s = x ? (k + 1) % n : k, z = (s + 1) % n, to = at.get(z), L = dist(v[s], v[z]) || 1;
+    const w = x || to ? partWidths(e, v[s], x ? -dist(x, v[s]) / L : 0, to ? 1 + dist(v[z], to) / L : 1) : null;
+    pts.push({ ...(x ? { x: x.x, y: x.y, b: 0 } : p), ...(w ? { sw: Math.max(0, w.sw), ew: Math.max(0, w.ew) } : {}) });
+  });
   return { e: { ...e, pts }, n: at.size };
 }
 
