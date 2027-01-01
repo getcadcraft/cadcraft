@@ -19,6 +19,7 @@ const Cmd = await load('commands.js');
 await load('cmdline-cmds.js');
 const DXF = await load('dxf.js');
 const { polyBands } = await load('walk.js');
+const { txEntity, mScale, mTranslate, mMirror } = await load('geom.js');
 const { installLisp } = await load('lisp/install.js');
 if (!installLisp.ctx) installLisp({ def: Cmd.commandRegistry.add, lookup: Cmd.lookup, commands: new Map(), aliases: new Map() });
 
@@ -70,6 +71,13 @@ same(await drawn('PLINE 0,0 10,0 A W 1 - 10,10'), [null, '0 0', '1 1', '1 1'], '
   same(await run('(command "_.PLINE" "0,0" "10,0" "_W" "2" "0" "15,0" "")'), ['', [null, '0 0', '2 0', '0 0']], 'an arrow in a LISP routine');
   same(await run('(command "_.PLINE" \'(0.0 0.0) "_Width" 1.5 1.5 \'(10.0 0.0) \'(10.0 10.0) "_Close")'), ['', [1.5, '', '', '']], 'a closed outline with a width in a LISP routine');
   same(await run('(command "_.PLINE" "0,0" "_H" 1 1 "10,0" "")'), ['', [2, '', '']], 'Halfwidth in a LISP routine');
+}
+{   // moved, mirrored and scaled: the widths come along
+  const arrow = (await typed('PLINE 0,0 10,0 W 2 0 15,0')).doc.all()[0], band = (await typed('PLINE 0,0 W 2 2 10,0 10,10')).doc.all()[0], of = (e) => [e.w ?? null, ...e.pts.map((p) => ('sw' in p ? p.sw + ' ' + p.ew : ''))];
+  same(of(txEntity(arrow, mTranslate(5, 5))), [null, '0 0', '2 0', '0 0'], 'MOVE keeps the arrow');
+  same(of(txEntity(arrow, mMirror({ x: 0, y: 0 }, { x: 0, y: 1 }))), [null, '0 0', '2 0', '0 0'], 'MIRROR keeps it');
+  same([of(txEntity(arrow, mScale(3))), of(txEntity(band, mScale(3)))], [[null, '0 0', '6 0', '0 0'], [6, '', '', '']], 'SCALE makes both kinds of width larger');
+  const plain = (await typed('PLINE 0,0 10,0')).doc.all()[0]; same('w' in txEntity(plain, mScale(3)), false, 'no width stays no width');
 }
 
 console.log(`${passed} passed, ${failed} failed`);

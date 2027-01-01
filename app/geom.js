@@ -1327,7 +1327,10 @@ export function txEntity(e, m) {
       if (sim.flip) [a0, a1] = [a1, a0];
       return { ...e, cx: c.x, cy: c.y, r: e.r * sim.s, a0: normAngle(a0), a1: normAngle(a1) };
     }
-    case 'poly': return { ...e, pts: e.pts.map((p) => ({ ...P(p.x, p.y), b: sim.flip ? -(p.b || 0) : (p.b || 0) })) };
+    case 'poly': {   // its widths come along, and grow with a scale
+      const wide = (o) => Object.fromEntries(['w', 'sw', 'ew'].filter((k) => typeof o[k] === 'number').map((k) => [k, o[k] * sim.s]));
+      return { ...e, ...wide(e), pts: e.pts.map((p) => ({ ...P(p.x, p.y), b: sim.flip ? -(p.b || 0) : (p.b || 0), ...wide(p) })) };
+    }
     case 'ellipse': {
       const c = P(e.cx, e.cy), a = P(e.cx + e.mx, e.cy + e.my);
       let t0 = e.t0, t1 = e.t1;
