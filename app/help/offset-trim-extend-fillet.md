@@ -39,7 +39,7 @@ You should see four outer lines, each the same length as its inner line, so the 
 Press {{key:Enter}} at the distance prompt to use the last distance again. Type `T` for Through: then each copy goes through the point you click, at whatever distance that is.
 :::
 
-{{cmd:OFFSET}} works on lines, arcs, circles and polylines. Offsetting a closed polyline offsets the whole outline, corners included.
+{{cmd:OFFSET}} works on lines, arcs, circles and polylines. Offsetting a closed polyline offsets the whole outline, corners included. Where the distance is too large for a notch, a neck or a small rounded corner, that part is left out; a shape that is narrow in the middle gives two outlines. When nothing of the shape is that far inside, nothing is drawn and the command line says so.
 
 ## A slot or a wall outline in one step
 
