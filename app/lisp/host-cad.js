@@ -28,8 +28,8 @@ import { activeUcs, toWorld as ucsToWorld, toUcs, vecToWorld, vecToUcs } from '.
 import { aciHex } from '../doc.js';   // MW.411: grdraw / grvecs colours
 import { getDrawVar, setDrawVar } from '../drawvars.js';   // s-3261, s-3269
 import { SYSVARS } from '../sysvar-table.js';   // s-3285
-import { watchWindows } from '../script-window.js';   // s-3253
 import { linetypeNames, LINEWEIGHTS } from '../linetypes.js';
+import { watchWindows } from '../script-window.js';   // s-3253
 import { bookOf } from '../book-color.js';   // FX.860
 
 /**
