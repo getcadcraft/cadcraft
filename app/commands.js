@@ -33,7 +33,7 @@
 import { dxfVersion } from './dxfver.js';   // MW.1255
 import {
   TAU, dist, angleOf, polar, normAngle, deg, rad, mTranslate, mRotate, mScale, mAbout, mMirror, mMul, mApply, normTag,
-  txEntity, offsetEntity, extendEntity, trimSplit, trimReach, extendReach, extendsStart, endless, pieceAt, pieceEntity, trimResult, pathCrossings, extensionPart, inWindow, fenceHits, stretchEntity, joinEntities, breakEntity, lengthenEntity, curveLength, paramOn, pathOf, revcloud, entityArea, polygonMeasure, intersect, cornerTarget, filletPair, chamferPair, polyCorners, explodeEntity, entityBounds, validBounds, prims, primPoint, bulgeArc,
+  txEntity, segmentWidths, offsetEntity, extendEntity, trimSplit, trimReach, extendReach, extendsStart, endless, pieceAt, pieceEntity, trimResult, pathCrossings, extensionPart, inWindow, fenceHits, stretchEntity, joinEntities, breakEntity, lengthenEntity, curveLength, paramOn, pathOf, revcloud, entityArea, polygonMeasure, intersect, cornerTarget, filletPair, chamferPair, polyCorners, explodeEntity, entityBounds, validBounds, prims, primPoint, bulgeArc,
   unitDir, distToPrim, UNBOUNDED, resolveDeferred, insertMatrix, mInverse,
 } from './geom.js';
 import * as Arcs from './arcs/arcs.js';
@@ -1075,14 +1075,6 @@ def('LINE', ['L'], async (c) => {
   }
 }, { helpKey: 'cmd.line.straight_segments_each_own' });
 
-/** The widths a polyline was drawn with (sw / ew on the vertex a segment starts from) as the drawing keeps them: none, one `w` for all, or each segment's own. */
-function drawnWidths(pts, closed) {
-  const segs = closed ? pts : pts.slice(0, -1);
-  if (!segs.some((p) => p.sw > 0 || p.ew > 0)) return { pts: pts.map(({ sw, ew, ...p }) => p) };
-  const w = segs[0].sw;
-  if (segs.every((p) => p.sw === w && p.ew === w)) return { pts: pts.map(({ sw, ew, ...p }) => p), w };
-  return { pts: pts.map((p) => ({ ...p, sw: p.sw || 0, ew: p.ew || 0 })) };
-}
 /** PLINE's Width (half = 1) and Halfwidth (half = 2): the starting and the ending width, typed or picked from `base`. → [start, end], both full widths */
 async function askWidths(c, half, base, now) {
   const ask = async (key, def) => { for (;;) { const v = await c.distance(t(key), { base, default: def / half }); if (v >= 0) return v * half; c.print(t('cmd.pline.width_negative')); } };
@@ -1116,8 +1108,8 @@ def('PLINE', ['PL'], async (c) => {
     let phi = normAngle(angleOf(p, q) - t); if (phi > Math.PI) phi -= TAU;
     return Math.tan(phi / 2);
   };
-  const shape = (extra) => ({ type: 'poly', closed: false, ...drawnWidths([...pts.slice(0, -1), wide({ ...pts[pts.length - 1], b: extra.b }), { x: extra.x, y: extra.y, b: 0 }], false) });
-  const finish = () => { if (pts.length >= 2) addFilledShape(c, ent(c, { type: 'poly', ...drawnWidths(pts, closed), closed, ...zOf('z', start.z) }), 'PLINE'); };   // PLAN2D.6: a closed one takes the fill that was set
+  const shape = (extra) => ({ type: 'poly', closed: false, ...segmentWidths([...pts.slice(0, -1), wide({ ...pts[pts.length - 1], b: extra.b }), { x: extra.x, y: extra.y, b: 0 }], false) });
+  const finish = () => { if (pts.length >= 2) addFilledShape(c, ent(c, { type: 'poly', ...segmentWidths(pts, closed), closed, ...zOf('z', start.z) }), 'PLINE'); };   // PLAN2D.6: a closed one takes the fill that was set
   try { for (;;) {
     const last = pts[pts.length - 1];
     c.engine.chain = mode === 'line' ? pts : null;   // EG.54: the points so far, for the ghost of the next one
