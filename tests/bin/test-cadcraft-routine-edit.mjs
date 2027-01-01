@@ -58,7 +58,12 @@ same(await lisp('(command "_.TRIM" "_T" a "" "8,0" "")', start(...CROSS)), cut, 
 same(await lisp('(command "_.TRIM" (list b (list 8 0)) "")', start(...CROSS)), cut, 'TRIM: only an object with its point, as Quick mode takes it');
 same(await lisp('(command "_.EXTEND" z "" "4,0" "")', start([0, 0, 5, 0], [7, -5, 7, 5], [9, -5, 9, 5])), '0,0,9,0 | 7,-5,7,5 | 9,-5,9,5', 'EXTEND: to the boundary given, past the nearer line');
 { const h = start(...CROSS); await lisp('(command "_.TRIM" a "" "8,0" "")', h); same(h.eng.trimMode || 'quick', 'quick', 'the person\'s own mode stays'); await typed(['TRIM'], h); same(h.ask.includes('cutting edges (Enter'), false, 'and TRIM typed asks as before'); }
-same([[['', 1]], [[{ e: 1 }, '']], [[{ ids: [1] }, '', [1, 2], '']], [[[1, 2], '']], [['_T', { e: 1 }, '', [1, 2], '']], [[]]].map(([a]) => edgesFirst(a)), [true, true, true, false, false, false], 'which answers give the edges first');
+same(await lisp('(command "_.TRIM" a "" (list b (list 8 0)) "" "_.CIRCLE" "50,50" 2)', start(...CROSS)), cut + ' | circle 50,50,2', 'TRIM, then another command in the same call');
+same(await lisp('(command "TRIM" (list b (list 8 0)) "" "CIRCLE" "50,50" 2)', start(...CROSS)), cut + ' | circle 50,50,2', 'TRIM as Quick mode takes it, then another command in the same call');
+same(await lisp('(command "_.TRIM" "_L" "" (list 0.5 0) "")', start(...CROSS)), '2,-5,2,5 | 2,0,10,0 | 5,-5,5,5', 'TRIM: the last object as the edge');
+same(await lisp('(command "_.TRIM" a "" "_F" "8,-1" "8,1" "" "")', start(...CROSS)), cut, 'TRIM: an edge, then a fence');
+same(await lisp('(command "_.TRIM" "_F" "8,-1" "8,1" "" "")', start(...CROSS)), cut, 'TRIM: only a fence');
+same([[['', 1]], [[{ e: 1 }, '']], [[{ ids: [1] }, '', [1, 2], '']], [[[1, 2], '']], [['_T', { e: 1 }, '', [1, 2], '']], [[]], [['_F', [0, 0], [1, 1], '', '']], [[[1, 2], '', 'LINE', [0, 0]]], [['5,0', '', '8,0', '']], [['5,0', '', '\\', '']]].map(([a]) => edgesFirst(a)), [true, true, true, false, false, false, false, false, true, true], 'which answers give the edges first');
 
 // BREAK
 same(await lisp('(command "_.BREAK" a "2,0" "4,0")', start([0, 0, 10, 0])), '0,0,2,0 | 4,0,10,0', 'BREAK: the object and two points');
