@@ -63,6 +63,11 @@ same(await lisp('(command "TRIM" (list b (list 8 0)) "" "CIRCLE" "50,50" 2)', st
 same(await lisp('(command "_.TRIM" "_L" "" (list 0.5 0) "")', start(...CROSS)), '2,-5,2,5 | 2,0,10,0 | 5,-5,5,5', 'TRIM: the last object as the edge');
 same(await lisp('(command "_.TRIM" a "" "_F" "8,-1" "8,1" "" "")', start(...CROSS)), cut, 'TRIM: an edge, then a fence');
 same(await lisp('(command "_.TRIM" "_F" "8,-1" "8,1" "" "")', start(...CROSS)), cut, 'TRIM: only a fence');
+same(await lisp('(command "_.TRIM" "_F" "8,-1" "8,1" "" "_F" "0.5,-1" "0.5,1" "" "")', start(...CROSS)), '2,-5,2,5 | 2,0,5,0 | 5,-5,5,5', 'TRIM: two fences, no edges');
+same(await lisp('(command "_.TRIM" "_F" "8,-1" "8,1" "" "0.5,0" "")', start(...CROSS)), '2,-5,2,5 | 2,0,5,0 | 5,-5,5,5', 'TRIM: a fence, then a point');
+same(await lisp('(command "_.TRIM" "_F" "4,-1" "6,-1" "" "" "8,0" "")', start(...CROSS)), cut, 'TRIM: the edge chosen with a fence, then a point');
+for (const [next, made] of [['"C" "50,50" 2', 'circle 50,50,2'], ['"E" z ""', null], ['"F" "_R" 1', null]]) same((await lisp('(command "TRIM" "8,0" "" ' + next + ')', start(...CROSS))), made ? cut + ' | ' + made : next[1] === 'E' ? '0,0,5,0 | 5,-5,5,5' : cut, 'TRIM with one point, then ' + next);
+{ const h = start(...CROSS); same(await lisp('(command "_.LINE" "30,0" "31,0" "") (command "_.TRIM" a "" "_U" "")', h), '0,0,10,0 | 2,-5,2,5 | 30,0,31,0 | 5,-5,5,5', 'TRIM: Undo with nothing trimmed leaves what came before TRIM'); }
 same([[['', 1]], [[{ e: 1 }, '']], [[{ ids: [1] }, '', [1, 2], '']], [[[1, 2], '']], [['_T', { e: 1 }, '', [1, 2], '']], [[]], [['_F', [0, 0], [1, 1], '', '']], [[[1, 2], '', 'LINE', [0, 0]]], [['5,0', '', '8,0', '']], [['5,0', '', '\\', '']]].map(([a]) => edgesFirst(a)), [true, true, true, false, false, false, false, false, true, true], 'which answers give the edges first');
 
 // BREAK
@@ -80,6 +85,8 @@ same([['_R', 2, 3], ['_P', [0, 0], 4], ['_P', [0, 0], '_I'], ['_R', '_COU']].map
 same(await lisp('(command "_.COPY" a "" "_M" "0,0" "5,0" "9,0" "")', start([0, 0, 1])), 'circle 0,0,1 | circle 5,0,1 | circle 9,0,1', 'COPY Multiple');
 same(await lisp('(command "_.COPY" a "" "_O" "_S" "0,0" "5,0")', start([0, 0, 1])), 'circle 0,0,1 | circle 5,0,1', 'COPY mOde Single: one copy, and it ends');
 same(await lisp('(command "_.COPY" a "" "_O" "_M" "0,0" "5,0" "9,0" "")', start([0, 0, 1])), 'circle 0,0,1 | circle 5,0,1 | circle 9,0,1', 'COPY mOde Multiple');
+same(await lisp('(command "_.COPY" a "" "_O" "_S" "0,0" "_A" 3 "5,0")', start([0, 0, 1])), 'circle 0,0,1 | circle 10,0,1 | circle 5,0,1', 'COPY mOde Single with an array: it ends');
+{ const h = await typed(['COPY', 'ALL', '', 'M'], start([0, 0, 1])); same(h.said.some((s) => /Invalid|not|need|point/i.test(s)) && h.ask.includes('base point'), true, 'typed by a person, M is no option of COPY, as before'); }
 same(await lisp('(command "_.STRETCH" "_C" "8,-1" "11,1" "" "0,0" "5,0")', start([0, 0, 10, 0])), '0,0,15,0', 'STRETCH with a crossing window');
 
 // PEDIT
@@ -89,6 +96,21 @@ same(await lisp('(command "_.PEDIT" a "_Y" "_J" (ssget "_X") "" "_X")', start(..
 same(await lisp('(command "_.PEDIT" a "_Y" "_J" 0 "_ALL" "" "")', start(...ELL)), joined, 'PEDIT Join with a distance first, as before');
 same(await lisp('(command "_.PEDIT" "_M" "_ALL" "" "_Y" "_J" 0 "")', start(...ELL)), joined, 'PEDIT Multiple, Join, a distance: those chosen are joined');
 same(await lisp('(command "_.PEDIT" "_M" "_ALL" "" "_Y" "_J" "" "")', start(...ELL)), joined, 'PEDIT Multiple, Join, Enter for the distance');
+same(await lisp('(command "_.PEDIT" a "_Y" "_J" "" b z "" "")', start(...ELL)), joined, 'PEDIT Join, Enter for the distance, then the objects, as before');
+same(await lisp('(command "_.PEDIT" a "_Y" "_J") (command b z "" "")', start(...ELL)), joined, 'PEDIT Join in two calls');
+same(await lisp('(command "_.PEDIT" "_M" a b "" "_Y" "_J" 0 z "" "")', start(...ELL)), joined, 'PEDIT Multiple, Join, a distance and one more object');
+same(await lisp('(command "_.PEDIT" "_M" "_ALL" "" "_Y" "_J" 0.01 "")', start(...ELL)), joined, 'PEDIT Join with a small distance keeps every point');
+same(await lisp('(command "_.PEDIT" "_M" "_ALL" "" "_Y" "_J" 0.01 "")', start([0, 0, 100, 0], [108, 0, 108, 100], [108, 100, 200, 100])), 'poly 0,0 100,0 | poly 108,0 108,100 200,100', 'PEDIT Join: 0.01 does not close a gap of 8');
+same(await lisp('(command "_.PEDIT" "_M" "_ALL" "" "_Y" "_J" 9 "")', start([0, 0, 100, 0], [108, 0, 108, 100], [108, 100, 200, 100])).then((s) => s.split(' | ').length), 1, 'PEDIT Join: 9 does');
+{   // two chains, each on its own layer
+  const h = start([0, 0, 5, 0], [5, 0, 5, 5], [20, 0, 25, 0], [25, 0, 25, 5]); h.doc.addLayer({ name: 'B' });
+  h.doc.change('x', () => { for (const e of h.doc.all().slice(2)) h.doc.update(e.id, { ...e, layer: 'B', color: 1 }); });
+  await lisp('(command "_.PEDIT" "_M" "_ALL" "" "_Y" "_J" 0 "_W" 1 "")', h);
+  same(h.doc.all().filter((e) => e.type === 'poly').map((e) => [e.layer, e.color ?? null, e.w]), [['0', null, 1], ['B', 1, 1]], 'PEDIT Join: each chain keeps its layer and color, and the width goes to both');
+}
+{ const h = start(...ELL); h.eng.peditFuzz = 0.5; await lisp('(command "_.PEDIT" a "_Y" "_J" b "" "")', h); same(h.eng.peditFuzz, 0.5, 'the person\'s own distance stays'); }
+same(await lisp('(command "_.PEDIT" "_M" a "" "_Y" "_J" 0 "")', start(...ELL)), '5,0,5,5 | 5,5,9,5 | poly 0,0 5,0', 'PEDIT Multiple with one object: nothing to join, and it goes on');
+same(await lisp('(command "_.PEDIT" a "_Y" "_J" b z "" "")', start([0, 0, 5, 0], [20, 0, 25, 0], [25, 0, 25, 5])), '20,0,25,0 | 25,0,25,5 | poly 0,0 5,0', 'PEDIT Join of one polyline: others that meet only each other stay');
 { const h = await typed(['PEDIT', 'M', 'ALL', '', 'Y', 'J', '0'], start(...ELL)); same(h.ask.includes('bjects'), true, 'typed by a person, Join still asks for the objects'); }
 same(['2,0', '@', '@5<30', [1, 2], [1, 2, 3], '5', '_F', '', 4, { e: 1 }].map(isPoint), [true, true, true, true, true, false, false, false, false, false], 'what counts as a point');
 

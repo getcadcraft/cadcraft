@@ -2124,12 +2124,12 @@ export function joinEntities(ents, tol = null) {
   if (list.length < 2) return { results: [], left: ents.map((e) => e.id) };
   const b = emptyBounds();
   for (const e of list) for (const p of prims(e)) primBounds(p, b);
-  const T = tol ?? Math.max(b.maxX - b.minX, b.maxY - b.minY, 1) * 1e-9;
+  const T = Math.max(tol ?? 0, Math.max(b.maxX - b.minX, b.maxY - b.minY, 1) * 1e-6);
   // all lines on one line → one line from the extremes
   if (list.every((e) => e.type === 'line')) {
     const a = list[0], u = { x: a.x2 - a.x1, y: a.y2 - a.y1 }, L = Math.hypot(u.x, u.y);
     if (L > EPS) {
-      const on = (x, y) => Math.abs((x - a.x1) * u.y - (y - a.y1) * u.x) / L <= T * 1e3;
+      const on = (x, y) => Math.abs((x - a.x1) * u.y - (y - a.y1) * u.x) / L <= T;
       if (list.every((e) => on(e.x1, e.y1) && on(e.x2, e.y2))) {
         const all = list.flatMap((e) => [((e.x1 - a.x1) * u.x + (e.y1 - a.y1) * u.y) / (L * L), ((e.x2 - a.x1) * u.x + (e.y2 - a.y1) * u.y) / (L * L)]);
         const t0 = Math.min(...all), t1 = Math.max(...all);
@@ -2140,7 +2140,7 @@ export function joinEntities(ents, tol = null) {
   // all arcs on one circle → one arc counter-clockwise from the first, or the circle
   if (list.every((e) => e.type === 'arc')) {
     const a = list[0];
-    if (list.every((e) => Math.hypot(e.cx - a.cx, e.cy - a.cy) <= T * 1e3 && Math.abs(e.r - a.r) <= T * 1e3)) {
+    if (list.every((e) => Math.hypot(e.cx - a.cx, e.cy - a.cy) <= T && Math.abs(e.r - a.r) <= T)) {
       // merge the arcs' spans round the circle; the largest empty gap stays open, smaller gaps are filled (as AutoCAD)
       const spans = list.map((e) => arcRange(e.a0, e.a1)).sort((p, q) => p[0] - q[0]);
       const merged = [];
@@ -2159,7 +2159,7 @@ export function joinEntities(ents, tol = null) {
   }
   // chains of pieces meeting end to end
   const pieces = list.map((e) => ({ e, v: pieceVerts(e) })).filter((p) => p.v);
-  const near = (p, q) => Math.abs(p.x - q.x) <= T * 1e3 && Math.abs(p.y - q.y) <= T * 1e3;
+  const near = (p, q) => Math.abs(p.x - q.x) <= T && Math.abs(p.y - q.y) <= T;
   const used = new Set(), results = [];
   for (const start of pieces) {
     if (used.has(start)) continue;

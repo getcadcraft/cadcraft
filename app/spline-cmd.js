@@ -15,7 +15,7 @@ import { colorFields } from './book-color.js';   // FX.860: a new object made fr
 import { commandRegistry } from './commands.js';
 import { joinEntities, distToEntity, normAngle } from './geom.js';
 import * as S from './spline.js';
-import { inRoutine, nextAnswers } from './routine-answers.js';
+import { inRoutine, nextAnswers, isObjects } from './routine-answers.js';
 import { splineToArcs, segsToPts, defaultTol } from './splarcs.js';   // ORS2.4: a spline as a polyline of arcs
 
 const def = commandRegistry.add, opt = commandRegistry.option;
@@ -347,29 +347,32 @@ def('PEDIT', ['PE'], async (c) => {
     else if (k === 'R') apply('PEDIT', (e) => reversePoly(e));
     else if (k === 'J') {
       // a LISP routine gives a fuzz distance only after Multiple, and then no more objects: the ones it chose are joined
-      const routine = inRoutine(c, 'PEDIT'), next = nextAnswers(c)[0];
-      const fuzz = routine && !multi && typeof next !== 'number' && !(typeof next === 'string' && /^\s*\.?\d/.test(next)) ? 0 : await c.distance(t('cmd.pedit.fuzz'), { default: c.engine.peditFuzz ?? 0 });
+      const routine = inRoutine(c, 'PEDIT'), [next, after] = nextAnswers(c);
+      const noFuzz = routine && !multi && (next === '' ? !isObjects(after) : typeof next !== 'number' && !/^\s*\.?\d+\.?\d*\s*$/.test(next));
+      const fuzz = noFuzz ? 0 : await c.distance(t('cmd.pedit.fuzz'), { default: c.engine.peditFuzz ?? 0 });
       c.host.setSelection(new Set());   // the selection prompt would take the polyline itself as the answer
-      const more = routine && multi && list.length > 1 ? idsOf() : await c.select(t('cmd.pedit.join.select'));
+      const more = routine && multi && !isObjects(nextAnswers(c)[0]) ? idsOf() : await c.select(t('cmd.pedit.join.select'));
       const target = live()[0];
-      const others = [...more].map((id) => c.doc.get(id)).filter((e) => e && e.id !== target.id && ['line', 'arc', 'poly'].includes(e.type) && c.doc.editable(e));
+      const others = [...more, ...(routine && multi ? idsOf() : [])].filter((id, i, all) => all.indexOf(id) === i).map((id) => c.doc.get(id)).filter((e) => e && e.id !== target.id && ['line', 'arc', 'poly'].includes(e.type) && c.doc.editable(e));
       if (!others.length) { c.print(t('cmd.pedit.join.none')); continue; }
-      c.engine.peditFuzz = typeof fuzz === 'number' ? fuzz : 0;
-      const r = joinEntities([target, ...others], c.engine.peditFuzz > 0 ? c.engine.peditFuzz : null);
-      if (!r.results.length) { c.print(t('cmd.pedit.join.none')); continue; }
-      let first = null;
+      const gap = typeof fuzz === 'number' ? fuzz : 0;
+      if (!noFuzz) c.engine.peditFuzz = gap;
+      const r = joinEntities([target, ...others], gap > 0 ? gap : null);
+      const chains = multi ? r.results : r.results.filter((x) => x.from.includes(target.id));   // one polyline: only what meets it
+      if (!chains.length) { c.print(t('cmd.pedit.join.none')); continue; }
+      const made = [];
       c.doc.change('PEDIT', () => {
-        for (const { from, to } of r.results) {
+        for (const { from, to } of chains) {
+          const own = c.doc.get(from[0]);   // a chain keeps the layer and color of its first piece
           for (const fid of from) c.doc.remove(fid);
           const x = { ...to }; delete x.id;
           const pl = to.type === 'poly' ? x : toPoly(x);
-          const made = c.doc.add({ ...pl, layer: target.layer, color: target.color ?? null, bookColor: target.bookColor });
-          first ||= made;
+          made.push(c.doc.add({ ...pl, layer: own.layer, color: own.color ?? null, bookColor: own.bookColor }));
         }
       });
-      list = [first].filter(Boolean);
+      list = [...made, ...(multi ? live() : [])];
       c.host.setSelection(new Set(idsOf()));
-      c.print(t('cmd.pedit.joined', { n: r.results.reduce((a, x) => a + x.from.length, 0) }));
+      c.print(t('cmd.pedit.joined', { n: chains.reduce((a, x) => a + x.from.length, 0) }));
     }
     if (k !== 'J') c.host.setSelection(new Set(idsOf()));
   }
