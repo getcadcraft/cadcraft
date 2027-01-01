@@ -2641,7 +2641,7 @@ async function arrayCmd(c, kind) {
 }
 def('ARRAY', ['AR'], (c) => arrayCmd(c, null), { helpKey: 'cmd.array.help' });
 def('ARRAYRECT', [], (c) => arrayCmd(c, 'rect'), { helpKey: 'cmd.arrayrect.help' });
-def('-ARRAY', [], (c) => arrayLine(c), { helpKey: 'cmd.dasharray.help' });
+def('-ARRAY', [], arrayLine, { helpKey: 'cmd.dasharray.help' });
 def('ARRAYPOLAR', [], (c) => arrayCmd(c, 'polar'), { helpKey: 'cmd.arraypolar.help' });
 
 // ---- BREAK and LENGTHEN ----
