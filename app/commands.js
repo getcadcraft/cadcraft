@@ -1947,9 +1947,13 @@ def('TEXTEDIT', ['ED', 'DDEDIT'], async (c) => {
 
 // ---- modify ----
 
+/** OOPS brings these back (oops-cmd.js). Call it before they are removed. */
+const keepErased = (doc, ids) => { const list = [...ids].map((id) => doc.get(id)).filter(Boolean); if (list.length) doc.erased = { map: doc.space, list }; };
+
 def('ERASE', ['E', 'DELETE'], async (c) => {
   const ids = await c.select();
   if (!ids.size) return;
+  keepErased(c.doc, ids);
   c.doc.change('ERASE', () => { for (const id of ids) c.doc.remove(id); });
   c.host.setSelection(new Set());
   c.print(ids.size + ' erased');
@@ -4113,10 +4117,12 @@ def('BLOCK', ['B', 'BMAKE'], async (c) => {
   if (src.some((e) => e.type === 'viewport')) { c.print(t('cmd.block.viewport_cannot_go_block')); return; }
   if (src.some((e) => e.type === 'insert' && (e.block === name || nests(c.doc, e.block, name)))) { c.print(t('cmd.block.block_cannot_contain_itself')); return; }
   const { entities: plain, attdefs } = splitAttdefs(src);
+  keepErased(c.doc, ids);
+  const placed = c.engine.running === 'BLOCK';   // a LISP routine takes the objects as gone and places the block itself, or has OOPS bring them back
   c.doc.change('BLOCK', () => {
     const blk = c.doc.defineBlock({ name, base: P(base), entities: plain, attdefs });
     for (const e of src) c.doc.remove(e.id);
-    c.doc.add(ent(c, { type: 'insert', block: name, x: base.x, y: base.y, sx: 1, sy: 1, rot: 0, ...(attdefs.length ? { attrs: defaultAttrs(blk) } : {}) }));
+    if (placed) c.doc.add(ent(c, { type: 'insert', block: name, x: base.x, y: base.y, sx: 1, sy: 1, rot: 0, ...(attdefs.length ? { attrs: defaultAttrs(blk) } : {}) }));
   });
   if (attdefs.length) c.print(t('cmd.attdef.inblock', { n: attdefs.length }));
   c.engine.lastBlock = name;
@@ -4164,6 +4170,7 @@ def('WBLOCK', ['W', '-WBLOCK'], async (c) => {
     const list = [...ids].map((id) => doc.get(id)).filter((e) => e && e.type !== 'viewport');
     const bname = validBlockName(built.doc.meta.name) ? built.doc.meta.name : 'WBLOCK';
     const clash = after === 'C' && doc.blocks.has(bname);
+    keepErased(doc, list.map((e) => e.id));
     doc.change('WBLOCK', () => {
       if (after === 'C' && !clash) {
         const { entities: plain, attdefs } = splitAttdefs(list);

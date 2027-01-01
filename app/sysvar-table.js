@@ -112,6 +112,14 @@ export const SYSVARS = new Map(Object.entries({
   DIMTP: dimVar('tp', 0),
   DIMTM: dimVar('tm', 0),
   DIMTFAC: dimVar('tfac', 1, { test: (v) => v > 0 }),
+  INSBASE: {   // BASE (oops-cmd.js)
+    get: (h) => { const b = h.doc.meta.insbase; return [b?.x || 0, b?.y || 0, 0]; },
+    set: (h, v) => {
+      if (!Array.isArray(v) || v.length < 2 || !v.every((x) => Number.isFinite(x))) return bad();
+      h.doc.change('SETVAR', () => h.doc.setMeta({ insbase: { x: v[0], y: v[1] } }));
+      return true;
+    },
+  },
   DIMSTYLE: { get: (h) => currentName(h.doc) },
   TEXTSTYLE: { get: (h) => textStyleName(h.doc), set: (h, raw) => { const v = vnum(raw); return typeof v === 'string' && setTextStyle(h.doc, v.trim()).ok ? true : bad(); } },
 }));

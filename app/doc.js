@@ -383,6 +383,15 @@ export class Doc {
     map.delete(id);
     this.pending.ops.push(op);
   }
+  /** Put back an object that was removed, as it was and under its own id (OOPS). Inside a change. → it, or null when that id is there. */
+  restore(e, map = this.space) {
+    this.mustBeInChange();
+    if (map.has(e.id)) return null;
+    if (!this.layers.has(e.layer)) ensureLayer(this, e.layer);
+    map.set(e.id, e);
+    this.pending.ops.push({ map, id: e.id, before: null, after: e });
+    return e;
+  }
   /** ORS.4: before a removal, keep the space's draw order once for this change (one array, not one per object). */
   noteRemoval(op) {
     if (op.map.size < 2) return;
@@ -762,6 +771,7 @@ export class Doc {
     this.current.dimstyle = typeof dimStyleName === 'string' && !/^standard$/i.test(dimStyleName) && this.dimStyles.has(dimStyleName) ? dimStyleName : null;
     applySession(this, cleanSession(arguments[0]?.session), arguments[0]?.currentLayer);   // FX.840: the current layer ($CLAYER), color, linetype, lineweight, text style and size, the styles' arrowheads
     this.undoStack.length = 0; this.redoStack.length = 0;
+    this.erased = null;   // OOPS
     this.version++;
     this.savedVersion = this.version;
     this.emit('load');

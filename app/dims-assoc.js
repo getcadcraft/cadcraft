@@ -78,6 +78,17 @@ export const featurePoint = (e, g, blocks = null) => {
   return f ? { x: f.x, y: f.y } : null;
 };
 
+/** Line or polyline `e` is about to be turned round: dimensions tied to its ends or corners take the names these get, so they stay where they are. Inside the change. */
+export function turnTies(doc, e) {
+  const tok = tokenOf(e);
+  if (!tok) return;
+  const turned = (g) => (e.type === 'line' ? { p1: 'p2', p2: 'p1' }[g] : e.type === 'poly' && /^v\d+$/.test(g) ? 'v' + (e.pts.length - 1 - g.slice(1)) : null) || g;
+  for (const d of [...doc.space.values()]) {
+    if (!linkCount(d) || !Object.values(d.assoc).some((L) => L?.t === tok && turned(L.g) !== L.g)) continue;
+    doc.update(d.id, { ...d, assoc: Object.fromEntries(Object.entries(d.assoc).map(([k, L]) => [k, L?.t === tok ? { ...L, g: turned(L.g) } : L])) });
+  }
+}
+
 /** The centre-line feature of wall model w at point p ('wa' | 'wb' | 'wm' | 'wt…'), or null when p is not on its centre line. */
 function axisFeature(w, p) {
   if (same(w.a, p)) return 'wa';

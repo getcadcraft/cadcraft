@@ -230,6 +230,10 @@ Aliases: `MT`, `T`; or {{ui:Paragraph}} in the toolbar. Paragraph text that wrap
 - `Specify opposite corner [Height/Justify/Line spacing/Rotation/Width]`: the width across the two corners is where the text wraps. `H` asks `Specify height`, `J` `Enter justification [TL/TC/TR/ML/MC/MR/BL/BC/BR] <TL>`, `L` `Enter line spacing factor (0.25 to 4)`, `R` `Specify rotation angle`, `W` `Specify width (0 for no wrapping)` and skips the second corner.
 - Then a box opens on the drawing: type, {{key:Enter}} for a new paragraph, {{key:Mod+Enter}} or a click outside to finish, {{key:Esc}} to cancel. Its bar sets height, line spacing, width and justification. See [Add text and labels](topic:text#write-a-note-that-wraps).
 
+### OOPS
+
+Brings back what the last {{cmd:ERASE}}, {{cmd:BLOCK}} or {{cmd:WBLOCK}} took away, and keeps everything you did since ({{cmd:UNDO}} would take that back too). It works once for each erase, in the space the objects were erased from, until you close the drawing. Solids of the 3D tab are not included.
+
 ### TEXTEDIT
 
 Aliases: `ED`, `DDEDIT`; or double-click a text. `Select a text to edit`, repeated until {{key:Enter}}: each opens in the same box. Started on a selected or double-clicked text, it edits that one and ends.
@@ -711,6 +715,20 @@ One word, no dialog: each adds every object of that kind you can edit to the cur
 
 The selection stays after the command, so the next command works on it: `SELLAYER`, `WALLS`, then `ERASE`. Because each is one word they can be typed, put in a script or a toolbar macro, and they appear under Edit. Run the same word again and it adds nothing new.
 
+### SCALETEXT
+
+Gives many texts a new height, each in its own place.
+
+- `Select text objects`: text, paragraph text and attribute definitions. Other objects stay as they are.
+- `Enter the point of each text that stays in place [Existing/Left/Center/Middle/Right/TL/TC/TR/ML/MC/MR/BL/BC/BR] <Existing>`: `Existing` is each text's own insertion point.
+- `Specify new text height [Match object/Scale factor]`: `M` takes the height of a text you pick; `S` multiplies each height by a factor.
+
+A paragraph's width grows with its text, so its lines break where they did.
+
+### JUSTIFYTEXT
+
+Changes the justification of text without moving it: `Select text objects`, then `Enter a justification option`. Only the insertion point goes to another place. In a paragraph, `L`, `C` and `R` are its top left, top center and top right.
+
 ### FIND
 
 No aliases; or {{ui:Edit}} › {{ui:More}} › {{ui:Find and replace}}. In the browser, the {{ui:Find and replace}} dialog (see [Add text and labels](topic:text#find-and-replace-words)). Without it: `Enter text to find`, then `Enter replacement text (Enter: select what is found)`. Looks in text, attribute values and dimension text, on the open tab or in the selection.
@@ -834,6 +852,10 @@ Aliases: `DST`, `DDIM`, `D`. The Dimension style manager: {{ui:Set current}}, {{
 ### DIMTEXTUNIT
 
 Aliases: `DTU`. `Units in the text of new dimensions [Drawing units/mm/cm/m/km]`, or with dimensions selected `Units in the text of the selected dimensions`. Writes the measured length in that unit with the unit after it (DIMLFAC and a DIMPOST suffix); `D` goes back to drawing units. See [Dimensions in mm, cm, m or km](topic:dimension-settings#dimensions-in-mm-cm-m-or-km).
+
+### REVERSE
+
+`Select lines, polylines or splines to turn round`. The first point of each becomes the last, so a linetype with text or a direction reads the other way. Dimensions tied to the ends stay where they are. An object with constraints, and any other kind of object, stays as it is.
 
 ### REVCLOUD
 
@@ -1550,6 +1572,10 @@ Aliases: `SHX`. Your own SHX fonts.
 - `Enter an SHX font option [Folder/Files/List/Remove/Reverse/Clear] <List>`
 
 {{ui:Folder}} reads every `.shx` in a folder (CadCraft Studio; again at each start), {{ui:Files}} takes picked files (the browser), {{ui:Reverse}} lays out one font's letters last first. Text styles that name a loaded font draw in it. See [Draw text in your own SHX fonts](topic:shx-fonts).
+
+### BASE
+
+`Enter base point <0,0>`. The point of this drawing that goes to the insertion point when you insert it into another drawing or link it there. Also as the variable `INSBASE`.
 
 ### LIMITS
 
