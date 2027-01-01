@@ -66,6 +66,7 @@ export function createLive(doc, opts = {}) {
   // ---- sheets ----------------------------------------------------------------------------------------------------
   const lidOf = (map) => {
     if (!map || map === live.doc.model) return '';
+    if (map === live.doc.blockEdit?.map) return ((client && client.prefix) || 'n') + ':b';   // the block editor's own space is no sheet: with a live id of its own its steps would go out
     let l = lids.get(map);
     if (!l) { l = client && client.prefix ? client.prefix + ':s' + (++lidCounter) : 'n' + Math.random().toString(36).slice(2, 10); lids.set(map, l); }
     return l;
@@ -554,11 +555,19 @@ export function createLive(doc, opts = {}) {
     },
     /** doc.undo() / redo(): undefined = let the Doc do it (its own local step, or an undo inside a command). */
     undo(kind) {
-      const d = live.doc;
-      const top = kind === 'undo' ? d.undoStack[d.undoStack.length - 1] : d.redoStack[d.redoStack.length - 1];
+      const d = live.doc, be = d.blockEdit, back = kind === 'undo', list = back ? d.undoStack : d.redoStack;
+      const top = list[list.length - 1];
       if (top && !top.live) return undefined;
-      if (kind === 'undo' && top && internal(d)) return undefined;
-      return liveUndo(kind);
+      if (back && top && internal(d)) return undefined;
+      const done = liveUndo(kind);
+      if (be && top && (!back || list.length > be.mark)) {
+        // Made while the block editor is open, and sent (a new layer, say): off the Doc's own list too, or the next U would pass the editor by and go on in the drawing.
+        const own = top.ops.filter((op) => (op.map || op.space) === be.map);
+        list.pop(); (back ? d.redoStack : d.undoStack).push(top);
+        if (back) d.rollback(own); else for (const op of own) d.apply(op, true);
+        if (own.length) d.afterHistory();
+      }
+      return done;
     },
     /** The Doc undid / redid one of the live steps itself (inside a command): send that as an edit of its own. */
     undone(step, kind) {

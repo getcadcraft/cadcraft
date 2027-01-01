@@ -67,6 +67,23 @@ import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: load(
 
 const LOG_OPS_MAX = 20000;   // 0.13 PERF.28: a step with more operations than this is logged as "everything changed" (noteVersion)
 const LOG_KEEP = 64;         // …and this many versions are kept
+/** Live: the layer table when a step from `from` to `to` is taken back or made again. What others did since (`now`, a Map) stays: only the
+ *  layers, properties and order the step itself changed move, as live.js sends them, so every window ends with the same table. */
+function layersSince(from, to, now) {
+  const was = new Map(from.map((l) => [l.name, l])), is = new Map(to.map((l) => [l.name, l])), out = new Map(now);
+  for (const [name, l] of is) {
+    const w = was.get(name);
+    if (!w) { out.set(name, l); continue; }
+    if (!out.has(name)) continue;   // someone deleted or renamed it since: it stays gone
+    const n = { ...out.get(name) };
+    for (const f of new Set([...Object.keys(w), ...Object.keys(l)])) if (w[f] !== l[f] && JSON.stringify(w[f]) !== JSON.stringify(l[f])) { if (l[f] === undefined) delete n[f]; else n[f] = l[f]; }
+    out.set(name, n);
+  }
+  for (const name of was.keys()) if (!is.has(name)) out.delete(name);
+  const order = [...is.keys()], moved = [...was.keys()].filter((n) => is.has(n)).concat(order.filter((n) => !was.has(n))).some((n, i) => n !== order[i]);
+  return moved ? [...new Map([...order.filter((n) => out.has(n)).map((n) => [n, out.get(n)]), ...out]).values()] : [...out.values()];
+}
+
 export class Doc {
   /** (doc, ops) → void, run inside every change before it is recorded (add-ons, docs/ADDONS-SPEC.md §5.4); static, so a
    *  drawing swapped in from another tab (swapContent) keeps them. */
@@ -518,9 +535,10 @@ export class Doc {
     else if (op.dimCurrent) this.current.dim = { ...v };   // MW.240: the current dimension settings, changed by a standards fix
     else if (op.views) this.views = v;               // setViews: named views
     else if (op.layerState) {                         // setLayerState / setLayer: the layer table and current layer
+      const list = this.liveHook ? layersSince((forward ? op.before : op.after).list, v.list, this.layers) : v.list;
       this.layers.clear();
-      for (const l of v.list) this.layers.set(l.name, { ...l });
-      this.current.layer = v.current;
+      for (const l of list) this.layers.set(l.name, { ...l });
+      this.current.layer = this.liveHook && !this.layers.has(v.current) ? '0' : v.current;
       this.layersMoved = true;
     }
     else if (op.style) { if (v) this[op.style].set(op.name, { ...v }); else this[op.style].delete(op.name); }   // setStyle
