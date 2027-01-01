@@ -1661,15 +1661,35 @@ def('HATCH', ['H', 'BH', 'BHATCH', '-HATCH'], async (c) => {
 
 // ---- STYLE: text styles (0.9 FX.92; textstyles.js) — the dialog, or -STYLE on the command line ----
 
+/**
+ * -STYLE answered with a name, the order scripts and routines use: font, height, width factor, oblique angle, backwards, upside down and, for an SHX
+ * font, vertical. The style is made, or changed with its text, and becomes the current one. What a routine leaves out keeps its value (`rest`).
+ */
+async function textStyleInOrder(c, name) {
+  const doc = c.doc, had = TS.styleOf(doc, name), s = had || TS.styleOf(doc, TS.currentName(doc));
+  const font = String(await c.string(t('cmd.style.font.ask'), { default: s.font || undefined, rest: true }) ?? '').trim();
+  const h = await c.distance(t('cmd.mtext.height'), { default: s.h, rest: true });
+  let wf = null;
+  while (!(wf >= 0.1 && wf <= 10)) { if (wf !== null) c.print(t('cmd.style.width.range')); wf = await c.number(t('cmd.style.width.ask'), { default: s.wf, rest: true }); }
+  const obl = await c.number(t('cmd.style.oblique.ask'), { default: +deg(s.obl).toFixed(8), rest: true });
+  const yes = async (key) => kw(await c.keyword(t(key), { options: [opt('Y', 'Yes'), opt('N', 'No')], default: 'N', rest: true }), 'N') === 'Y';
+  const turned = [await yes('cmd.style.backwards'), await yes('cmd.style.upside'), /\.shx\b/i.test(font) && await yes('cmd.style.vertical')];
+  if (turned.includes(true)) c.print(t('cmd.style.noturn'));
+  if (!had) { const r = TS.newStyle(doc, name, TS.currentName(doc)); if (r.error) { c.print(t('tstyle.err.' + r.error)); return; } }
+  const r = TS.modifyStyle(doc, name, { font: font.split(',')[0].replace(/^.*[\\/]/, ''), h, wf, obl: rad(obl) });
+  TS.setCurrent(doc, name);
+  c.print(had ? t('tstyle.modified', { name: r.name, n: r.n }) : t('tstyle.made', { name: r.name }));
+}
 async function textStyleLine(c) {
   const doc = c.doc;
   const show = () => { for (const r of TS.listStyles(doc)) c.print('  ' + (r.current ? '* ' : '  ') + r.name + '  ' + t('tstyle.summary', { font: r.font || t('tstyle.builtin'), h: r.h ? fmt(r.h) : t('tstyle.ask'), wf: fmt(r.wf), obl: fmt(deg(r.obl)) }) + '  ' + t('tstyle.uses', { n: r.uses })); };
   const fail = (r) => { if (r.error) c.print(t('tstyle.err.' + r.error, { uses: r.uses })); return !r.error; };
   show();
   for (;;) {
-    const k = await c.keyword(t('cmd.style.option'), { options: [opt('C', t('cmd.style.current')), opt('N', t('cmd.style.new')), opt('F', t('cmd.style.font')), opt('H', t('opt.height')), opt('W', t('cmd.style.width')), opt('O', t('cmd.style.oblique')), opt('D', t('cmd.style.delete')), opt('L', t('cmd.style.list'))], none: true });
+    const k = await c.keyword(t('cmd.style.option'), { options: [opt('C', t('cmd.style.current')), opt('N', t('cmd.style.new')), opt('F', t('cmd.style.font')), opt('H', t('opt.height')), opt('W', t('cmd.style.width')), opt('O', t('cmd.style.oblique')), opt('D', t('cmd.style.delete')), opt('L', t('cmd.style.list'))], none: true, accept: (x) => x });
     const o = k?.option;
     if (!o) return;
+    if (o === '_typed') { await textStyleInOrder(c, k.value); return; }   // no option: a style's name
     if (o === 'L') { show(); continue; }
     const name = async (prompt, dflt) => (await c.string(prompt, dflt ? { default: dflt } : {})).trim();
     if (o === 'N') { const n = await name(t('cmd.style.name.new')); if (n && fail(TS.newStyle(doc, n, TS.currentName(doc)))) c.print(t('tstyle.made', { name: n })); continue; }

@@ -59,7 +59,7 @@ export function parseVecs(list, trans = null) {
 export const PAUSE = '\\';
 const OSNAP_OVERRIDE = /^_?(non|none|end|endp|mid|int|cen|nea|per|qua|tan|ins|nod|app|ext|par|gcen|mtp)$/i;
 const ONCE = { TEXT: 'string', POINT: 'point', EXPLODE: 'select' }, SETTINGS_ONLY = new Set(['FILLET', 'CHAMFER', 'DIMSTYLE', '-DIMSTYLE']);
-const ASKS_IN_LINE = new Set(['LAYER', 'LINETYPE', 'DIMSTYLE']);
+const ASKS_IN_LINE = new Set(['LAYER', 'LINETYPE', 'DIMSTYLE', 'STYLE']);
 const isI = (v) => v && typeof v === 'object' && 'i' in v;
 const vnum = (v) => (isI(v) ? v.i : v);
 
