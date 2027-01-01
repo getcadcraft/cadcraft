@@ -93,6 +93,13 @@ for (const whole of ['chair.dwg', 'Chair.dwg']) {
   const { r } = bring(doc, src, { whole }, 'keep');
   same([r.name.toLowerCase(), doc.blocks.get(r.name).entities.length], ['chair (2)', 3], whole + ' with a block of that name in it, and a clash that is kept: the whole file is placed');
 }
+for (const whole of ['chair.dwg', 'Chair.dwg']) {
+  const doc = new Doc(), src = { entities: [insert('Chair'), line('0')], blocks: [block('Chair', line('0'))], layers: [], meta: {} };
+  const first = bring(doc, src, { whole }, 'keep').r.name, again = clashPolicy(doc, src, { whole }), second = bring(doc, src, { whole }, 'keep').r.name;
+  same([first.toLowerCase(), again.onClash, second === first, blocks(doc).length], ['chair (2)', 'keep', true, 2], whole + ' with a block of that name in it, inserted twice: the file both times, no question and no third block');
+  const other2 = new Doc(); other2.change('BLOCK', () => other2.defineBlock(block('Chair', line('0', 9))));
+  same([bring(other2, src, { whole }, 'rename').r.name.toLowerCase(), blocks(other2).length], ['chair (3)', 3], whole + ' beside another Chair, both kept');
+}
 for (const paste of [false, true]) {
   const doc = new Doc(); doc.addLayer({ name: 'walls' }); doc.change('BLOCK', () => doc.defineBlock(block('chair', line('0'))));
   const src = { entities: [line('Walls'), line('WALLS'), insert('Chair'), insert('CHAIR')], blocks: [block('Chair', line('0')), block('CHAIR', line('0'), line('0'))], layers: [{ name: 'Walls', color: 5 }, { name: 'WALLS', color: 3 }], meta: {}, units: '' };

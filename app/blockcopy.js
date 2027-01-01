@@ -105,11 +105,16 @@ export function planCopy(doc, src, { block = null, whole = null, refs = false } 
   const named = (n) => !n.startsWith('*');
   const here = namesHere(doc.blocks, srcBlocks);
   const clashes = needed.filter((n) => named(n) && here(n) !== null);
+  const stem = root;
+  if (whole) {   // a file chair.dwg with a block `Chair` in it: the block keeps the name and the file is `chair (2)`, each time it is inserted
+    const inside = new Set(needed.map(key));
+    for (let k = 2; inside.has(key(root)); k++) root = stem + ' (' + k + ')';
+  }
   if (whole && namesHere(doc.blocks)(root) !== null) clashes.push(root);
   const a = mmPerUnit(src.meta?.units), b = mmPerUnit(doc.meta?.units);
   const scale = a && b ? a / b : 1;
   const note = a && b && a !== b ? t('blockcopy.units', { from: unitWord(src.meta.units), to: unitWord(doc.meta.units), scale: Number(scale.toPrecision(6)) }) : '';
-  return { root, whole: !!whole, needed, clashes, scale, note, base: whole ? (src.meta?.insbase || { x: 0, y: 0 }) : null };
+  return { root, stem, whole: !!whole, needed, clashes, scale, note, base: whole ? (src.meta?.insbase || { x: 0, y: 0 }) : null };
 }
 
 /** Copy the planned definitions into doc (inside doc.change). */
@@ -118,7 +123,7 @@ export function applyCopy(doc, src, plan, onClash = 'rename') {
   const renamed = new Map(), names = new Map();
   const keep = new Set();
   const blockHere = namesHere(doc.blocks, srcBlocks), anyHere = namesHere(doc.blocks), used = new Map(), rootHere = plan.whole ? anyHere(plan.root) : null;   // rootHere: looked up before the file's own blocks come in. used: the names given so far, by key
-  const free = (name) => {
+  const free = (name, stem = name) => {
     const taken = (n) => anyHere(n) !== null || used.has(key(n));
     const by = used.get(key(name));
     if (blockHere(name) === null && (by === undefined || (by !== name && srcBlocks.has(by) && srcBlocks.has(name)))) return name;
@@ -127,8 +132,8 @@ export function applyCopy(doc, src, plan, onClash = 'rename') {
       let k = 1; while (taken(p + k)) k++;
       return p + k;
     }
-    let k = 2; while (taken(name + ' (' + k + ')')) k++;
-    return name + ' (' + k + ')';
+    let k = 2; while (taken(stem + ' (' + k + ')')) k++;
+    return stem + ' (' + k + ')';
   };
   for (const n of plan.needed) {
     const mine = n.startsWith('*') ? null : blockHere(n);
@@ -155,7 +160,7 @@ export function applyCopy(doc, src, plan, onClash = 'rename') {
   if (plan.whole) {
     if (rootHere !== null && onClash === 'keep') name = rootHere;   // use this drawing's block of that name
     else {
-      name = free(name);
+      name = free(name, plan.stem);
       const ents = (src.entities || []).filter((e) => e.type !== 'viewport').map(rename);
       useLayers(ents);
       doc.defineBlock({ name, base: plan.base || { x: 0, y: 0 }, entities: ents });
