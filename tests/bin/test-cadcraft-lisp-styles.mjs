@@ -61,6 +61,13 @@ for (const bad of ['"Nope"', '3', 'nil']) { r = await run(`(setvar "TEXTSTYLE" $
 // ---- dimension styles ----------------------------------------------------------------------------------------------------------------
 same([await say(field('DIMSTYLE', 'bau', 2)), await say(field('DIMSTYLE', 'Bau', 41)), await say(field('DIMSTYLE', 'Bau', 140)), await say(field('DIMSTYLE', 'Bau', 271))], ['"Bau"', '7.0', '5.0', '1'], 'the record of a dimension style: arrow size, text height, decimals');
 same(await say(field('DIMSTYLE', 'Bau', 70)), '0', 'group 70 is the flags of the record');
+same([await say(field('DIMSTYLE', 'Bau', 3)), await say(field('DIMSTYLE', 'Bau', 4)), await say(field('DIMSTYLE', 'Bau', 277)), await say(field('DIMSTYLE', 'Bau', 141))], ['""', '""', '2', '3.5'], 'no prefix or suffix is an empty text; the length format and the center mark are in the record too');
+{
+  const many = new Doc(); many.change('X', () => { for (let i = 0; i < 400; i++) { many.setStyle('textStyles', 'S' + i, { font: '', h: i, wf: 1, obl: 0 }); many.setStyle('dimStyles', 'D' + i, { ...many.current.dim }); } });
+  const walk = (tb) => '(progn (setq n 0 a (tblnext "' + tb + '" T)) (while a (setq n (1+ n) a (tblnext "' + tb + '"))) n)';
+  const t1 = performance.now(), got = [(await run(walk('STYLE'), many)).text, (await run(walk('DIMSTYLE'), many)).text], took = performance.now() - t1;
+  same([got, took < 2000], [['401', '401'], true], '400 styles of each kind are walked at once (took ' + Math.round(took) + ' ms)');
+}
 same(await say(field('DIMSTYLE', 'Standard', 41)), '2.5', 'Standard has its own settings, also while another style is current');
 same(await say(names('DIMSTYLE')), '("Standard" "Bau")', 'tblnext goes through them');
 same([await say('(getvar "DIMSTYLE")'), (await run('(setvar "DIMSTYLE" "Standard")')).error !== ''], ['"Bau"', true], 'DIMSTYLE can be read, not set, as before');
