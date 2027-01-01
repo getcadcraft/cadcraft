@@ -171,7 +171,7 @@ export class Engine {
     if (VIEW_CMDS.has(cmd.name) && this.running && !VIEW_CMDS.has(this.running) && this.canTransparent) return this.transparent(cmd.name);
     if (this.running) { const view = this.escapeView() ? this.viewDone : null; if (view) await view; this.escape(); await this.done; }
     this.fromScript = fromScript;
-    if (!cmd.noRepeat) this.last = /^[_.']*-/.test(name) ? String(name) : cmd.name;   // -INSERT again, not INSERT
+    if (!cmd.noRepeat) this.last = /^[_.']*-/.test(name) ? String(name).toUpperCase().replace(/^[_.']+/, '') : cmd.name;   // -INSERT again, not INSERT
     this.running = cmd.name;
     this.rawReset();   // MW.411
     this.invoked = String(name).toUpperCase().replace(/^[_.']+(?=-)/, '');   // as typed (_.-HATCH is -HATCH): -HATCH is the command line only, HATCH opens its panel
