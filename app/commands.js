@@ -107,7 +107,7 @@ import { splitConstruction, openConstruction } from './bconstruct.js';   // ORS2
 import { attOutText, attInPlan, attInApply, ATTIN_MAX_BYTES } from './attio.js';   // MW.1108
 import { placementOf, editedRef, syncBlock, attdefsDiffer, applyAttdefs, hasAttributes, refsOf } from './attedit.js';   // 0.6 DF.5
 import { collectPoints, formatPoints, blockTags, UNIT_FACTOR, POINT_FORMATS } from './ptexport.js';   // 0.6 DF.7
-import { offsetAll, offsetBoth, copyArrayOffsets, copyMeasureOffsets, copyDivideOffsets, COPY_ARRAY_MAX } from './edit-depth.js';   // ORS.30: OFFSETGAPTYPE, COPY's Array option
+import { offsetAll, offsetGap, offsetBoth, copyArrayOffsets, copyMeasureOffsets, copyDivideOffsets, COPY_ARRAY_MAX } from './edit-depth.js';   // ORS.30: OFFSETGAPTYPE, COPY's Array option
 import { dragPreview } from './gcons.js';   // MW.530
 import { isoState } from './isodraft.js';   // ORS.10: ELLIPSE offers Isocircle while isometric drafting is on
 import { readCommas, leadingNumber } from './decimalcomma.js';
@@ -2865,7 +2865,8 @@ def('OFFSET', ['O'], async (c) => {
     }
     c.host.setSelection(new Set([e.id]));
     const distFor = (p) => (through ? Math.min(...prims(e).map((q) => dist(p, primPoint(q, closestT(q, p))))) : d);
-    c.preview((cur) => { return offsetAll(e, distFor(cur), cur, c.engine.offsetGapType | 0); });   // ORS.30: the corner gap setting (OFFSETGAPTYPE)
+    const quick = through && e.pts?.length > 500;   // the distance changes at every move: a long outline shows its plain copy until the click
+    c.preview((cur) => (quick ? [offsetGap(e, distFor(cur), cur, c.engine.offsetGapType | 0)].filter(Boolean) : offsetAll(e, distFor(cur), cur, c.engine.offsetGapType | 0)));   // ORS.30: the corner gap setting (OFFSETGAPTYPE)
     const side = await c.point(through ? t('cmd.offset.specify_through_point') : t('cmd.offset.specify_point_side_offset'), { none: true });
     c.preview(null);
     c.host.setSelection(new Set());
