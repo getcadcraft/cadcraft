@@ -31,7 +31,7 @@ def('LAYCUR', [], async (c) => {
 /** LAYLCK / LAYULK: the layer of one object, picked or selected before. */
 const lock = (name, locked, key) => async (c) => {
   const pre = [...(c.host.selection || [])].filter((id) => c.doc.get(id));
-  const id = pre.length === 1 ? pre[0] : (await c.entity(t(`layobj.${key}.pick`), { none: true, locked: !locked }))?.id;
+  const id = pre.length === 1 && (locked || c.doc.layers.get(c.doc.get(pre[0]).layer)?.locked) ? pre[0] : (await c.entity(t(`layobj.${key}.pick`), { none: true, locked: !locked }))?.id;
   const layer = id ? c.doc.get(id)?.layer : undefined;
   if (layer === undefined) return;
   const { changed } = changeLayers(c.doc, name, (s) => { const l = s.list.find((x) => x.name === layer); if (l) l.locked = locked; });
@@ -61,8 +61,10 @@ def('SETBYLAYER', [], async (c) => {
   const blockToo = await yesNo(c, t('layobj.by.byblock'));
   const names = new Set(), within = (list) => {
     for (const e of list) {
-      const b = e?.type === 'insert' ? c.doc.blocks.get(e.name) : null;
-      if (b && !b.xref && !names.has(b.name)) { names.add(b.name); within(b.entities); }
+      const b = e?.type === 'insert' ? c.doc.blocks.get(e.block) : null;
+      for (const d of b ? [b, c.doc.blocks.get(b.dyn?.of)] : []) {   // a dynamic block: the one it was made from too, for its other states
+        if (d && !d.xref && !names.has(d.name)) { names.add(d.name); within(d.dyn?.all ? [...d.entities, ...d.dyn.all.flat()] : d.entities); }
+      }
     }
   };
   within(ids.map((id) => c.doc.get(id)));
@@ -74,9 +76,10 @@ def('SETBYLAYER', [], async (c) => {
     if (!blocks) return;
     for (const name of names) {
       const b = c.doc.blocks.get(name), fix = (e) => (free(e) ? byLayer(e, blockToo) : e);
-      const entities = b.entities.map(fix), attdefs = b.attdefs?.map(fix);
-      if (entities.every((e, i) => e === b.entities[i]) && (!attdefs || attdefs.every((e, i) => e === b.attdefs[i]))) continue;
-      c.doc.defineBlock({ ...b, entities, ...(attdefs ? { attdefs } : {}) });
+      const entities = b.entities.map(fix), attdefs = b.attdefs?.map(fix), all = b.dyn?.all?.map((parts) => parts.map(fix));   // all: the states that are not shown
+      const same = (x, y) => x.every((e, i) => e === y[i]);
+      if (same(entities, b.entities) && (!attdefs || same(attdefs, b.attdefs)) && (!all || all.every((p, i) => same(p, b.dyn.all[i])))) continue;
+      c.doc.defineBlock({ ...b, entities, ...(attdefs ? { attdefs } : {}), ...(all ? { dyn: { ...b.dyn, all } } : {}) });
       m++;
     }
   });
@@ -86,9 +89,15 @@ def('SETBYLAYER', [], async (c) => {
 /** What each LAYERP took back: its own entry in the undo list → the entries it reversed. Undoing the LAYERP takes that away with it. */
 const reversed = new WeakMap();
 
-/** The last change to layer settings in the undo list that no LAYERP took back yet: { ops, layers: name now → settings before, current } or null. */
+/**
+ * The last change to layer settings in the undo list that is still in force and that no LAYERP took back yet: { ops, layers: name now → settings
+ * before, current } or null. It walks back from the layers as they are now. An entry counts where its outcome is what was found there: not what
+ * Undo took back in a live session (the list stays as long there), and not what someone else has changed since.
+ */
 export function lastLayerChange(doc) {
-  const skip = new Set(), names = new Map(), now = (n) => names.get(n) ?? n;
+  const skip = new Set(), eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const then = new Map([...doc.layers].map(([name, l]) => [name, { now: name, set: { ...l } }]));   // a layer's name at that time → its name now and its settings then
+  let active = then.get(doc.current.layer);
   for (let i = doc.undoStack.length - 1; i >= 0; i--) {
     const ops = [], layers = new Map();
     let current = null;
@@ -97,25 +106,28 @@ export function lastLayerChange(doc) {
       const a = op.before.list, b = op.after.list, was = new Set(a.map((l) => l.name)), is = new Map(b.map((l) => [l.name, l]));
       const to = new Map();   // a layer's name before this entry → after it
       a.forEach((l, k) => { if (is.has(l.name)) to.set(l.name, l.name); else if (a.length === b.length && !was.has(b[k].name)) to.set(l.name, b[k].name); });
-      if (reversed.has(op)) for (const o of reversed.get(op)) skip.add(o);
-      else if (!skip.has(op)) {
-        ops.push(op);
-        for (const l of a) {
-          const after = is.get(to.get(l.name)), name = now(to.get(l.name));
-          if (!after || !doc.layers.has(name)) continue;
-          for (const k of new Set([...Object.keys(l), ...Object.keys(after)])) {
-            if (k === 'name' || JSON.stringify(l[k]) === JSON.stringify(after[k])) continue;
-            if (!layers.has(name)) layers.set(name, {});
-            layers.get(name)[k] = l[k];
-          }
+      const back = new Map();   // name now → the settings this entry changed, as they were before
+      for (const l of a) {
+        const after = is.get(to.get(l.name)), it = after && then.get(after.name);
+        if (!it) continue;
+        for (const k of new Set([...Object.keys(l), ...Object.keys(after)])) {
+          if (k === 'name' || eq(l[k], after[k]) || !eq(it.set[k], after[k])) continue;
+          if (!back.has(it.now)) back.set(it.now, {});
+          back.get(it.now)[k] = it.set[k] = l[k];
         }
-        const back = to.get(op.before.current);
-        if (back !== undefined && back !== op.after.current && doc.layers.has(now(back))) current = now(back);
       }
-      const moved = [...to].filter(([x, y]) => x !== y).map(([x, y]) => [x, now(y)]);
-      for (const [x, y] of moved) names.set(x, y);
+      const moved = op.before.current !== op.after.current && then.get(op.after.current) === active;
+      const renamed = [...to].filter(([x, y]) => x !== y && then.has(y)).map(([x, y]) => [x, then.get(y)]);
+      for (const l of b) if (!was.has(l.name)) then.delete(l.name);   // added or renamed here: before this, the name was another layer's
+      for (const [x, it] of renamed) then.set(x, it);
+      if (moved) active = then.get(op.before.current);
+      if (reversed.has(op)) { if (back.size || moved) for (const o of reversed.get(op)) skip.add(o); continue; }
+      if (skip.has(op)) continue;
+      ops.push(op);
+      for (const [name, s] of back) layers.set(name, { ...layers.get(name), ...s });
+      if (moved && active) current = active.now;
     }
-    const differs = [...layers].some(([name, s]) => Object.keys(s).some((k) => JSON.stringify(doc.layers.get(name)[k]) !== JSON.stringify(s[k])));
+    const differs = [...layers].some(([name, s]) => Object.keys(s).some((k) => !eq(doc.layers.get(name)[k], s[k])));
     if (differs || (current !== null && current !== doc.current.layer)) return { ops, layers, current };
   }
   return null;
@@ -135,6 +147,5 @@ def('LAYERP', [], async (c) => {
   });
   const op = c.doc.undoStack[c.doc.undoStack.length - 1]?.ops.findLast((o) => o.layerState);
   if (op) reversed.set(op, last.ops);
-  if (c.doc.layIso?.off.every((n) => c.doc.layers.get(n)?.on !== false)) c.doc.layIso = null;   // that was the LAYISO: LAYUNISO has nothing left to do
   c.print(t('layobj.prev.done'));
 }, { noRepeat: true, keepSelection: true, help: () => t('layobj.prev.help') });

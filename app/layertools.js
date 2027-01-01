@@ -73,7 +73,7 @@ export function isolate(doc, names) {
 /** Undo the last LAYISO: its layers on again (those that still exist and are still off), the current layer back. */
 export function unisolate(doc) {
   const iso = doc.layIso;
-  if (!iso) return null;
+  if (!iso || (!iso.off.some((n) => doc.layers.get(n)?.on === false) && (!iso.current || iso.current === doc.current.layer))) return null;   // taken back already, by LAYERP or by hand: kept, as Undo may bring it again
   doc.layIso = null;
   return changeLayers(doc, 'LAYUNISO', (s) => {
     let n = 0;
