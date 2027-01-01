@@ -139,5 +139,14 @@ const layersOf = (doc) => [...doc.layers.keys()];
   }
 }
 
+// a sheet and a page setup, in a file without CadCraft's own record of them
+{
+  const objects = section('OBJECTS', g(0, 'LAYOUT', 5, 'A1', 100, 'AcDbPlotSettings', 1, 'Gr\\U+00F6\\U+00DFe', 44, 297, 45, 210, 72, 1, 100, 'AcDbLayout', 1, '\\U+00DCbersicht 50%%d', 71, 1, 330, 'B1'),
+    g(0, 'PLOTSETTINGS', 5, 'A2', 100, 'AcDbPlotSettings', 1, 'Gr\\U+00F6\\U+00DFe', 44, 297, 45, 210, 72, 1));
+  const r = readDxf(dxf({ layers: [layer('0')], ents: [] }).replace(g(0, 'EOF'), objects + g(0, 'EOF')));
+  same(r.layouts.map((l) => l.name), ['Übersicht 50%%d'], 'the name of a sheet');
+  same([(r.plotStyles?.pageSetups?.setups || []).map((x) => x.name), r.plotStyles?.layoutSetups], [['Größe'], { 'Übersicht 50%%d': 'Größe' }], 'the name of a page setup, which the sheet uses');
+}
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

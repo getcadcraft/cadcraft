@@ -487,6 +487,10 @@ export function readDxf(text) {
     i++;
   }
 
+  /** A sheet's or a page setup's plot settings; 1, 2, 4 and 7 are the names of the setup, the printer, the paper and the plot style table. */
+  function plotOf(g) {
+    return rawFromDxf((c) => { const v = val(g, c); return v && (c === 1 || c === 2 || c === 4 || c === 7) ? fileNames.plain(v) : v; }, (v, d = 0) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; });
+  }
   function readObjects() {
     while (i < pairs.length && !(at()[0] === 0 && at()[1].trim() === 'ENDSEC')) {
       if (at()[0] === 0 && at()[1].trim() === 'LAYOUT') {
@@ -496,16 +500,16 @@ export function readDxf(text) {
         const lg = k >= 0 ? g.slice(k) : g;
         const pg = k >= 0 ? g.slice(0, k) : g;
         layoutObjs.push({
-          name: val(lg, 1) || 'Layout', tab: parseInt(val(lg, 71) ?? '0', 10), record: (val(lg, 330) || '').toUpperCase(),
+          name: fileNames.plain(val(lg, 1) || '') || 'Layout', tab: parseInt(val(lg, 71) ?? '0', 10), record: (val(lg, 330) || '').toUpperCase(),
           min: { x: num(lg, 10), y: num(lg, 20) }, max: { x: num(lg, 11), y: num(lg, 21) },
           paperMm: { w: num(pg, 44), h: num(pg, 45) }, units: parseInt(val(pg, 72) ?? '-1', 10), rot: parseInt(val(pg, 73) ?? '0', 10),
-          styleSheet: String(val(pg, 7) || '').trim().slice(0, 64),
-          plot: rawFromDxf((c) => val(pg, c), (v, d = 0) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; }),   // 0.12 ORS3.1
+          styleSheet: fileNames.plain(String(val(pg, 7) || '')).trim().slice(0, 64),
+          plot: plotOf(pg),   // 0.12 ORS3.1
         });
       } else if (at()[0] === 0 && at()[1].trim() === 'PLOTSETTINGS') {   // a named page setup (0.12 ORS3.1)
         i++;
         const g = group();
-        namedPlot.push({ name: val(g, 1) || '', rec: rawFromDxf((c) => val(g, c), (v, d = 0) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; }) });
+        namedPlot.push({ name: fileNames.plain(val(g, 1) || ''), rec: plotOf(g) });
       } else if (at()[0] === 0 && at()[1].trim() === 'PDFDEFINITION') {   // a PDF underlay's file and page (0.7 D7.24)
         i++;
         const g = group();
