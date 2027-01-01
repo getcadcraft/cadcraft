@@ -180,7 +180,7 @@ export default {"format":"cadcraft-option-catalog","version":1,"commands": {
 "SPLINEDIT":[["F","Fit data"], ["E","Edit vertex"], ["P","convert to Polyline"], ["R","Reverse"], ["U","Undo"], ["X","eXit"], ["A","Add"], ["D","Delete"], ["M","Move"], ["T","Tangents"], ["W","Weight"], ["L","Lines"]],
 "SPLIT":[["SI","SIngle"], ["2","2"], ["3","3"], ["4","4"], ["H","Horizontal"], ["V","Vertical"], ["L","Left"], ["R","Right"]],
 "STRETCH":[["D","Displacement"]],
-"STYLE":[["C","Set current"], ["N","New"], ["F","Font"], ["H","Height"], ["W","Width factor"], ["O","Oblique angle"], ["D","Delete"], ["L","List"], ["U","Undo"]],
+"STYLE":[["C","Set current"], ["N","New"], ["F","Font"], ["H","Height"], ["W","Width factor"], ["O","Oblique angle"], ["D","Delete"], ["L","List"], ["U","Undo"], ["Y","Yes"]],
 "TABLE":[["P","Paste"], ["F","File"], ["S","Style"]],
 "TABLEDIT":[["CO","COpy"], ["P","Paste"], ["R","Row"], ["C","Column"], ["S","Size"], ["M","Merge"], ["U","Unmerge"], ["A","Align"], ["H","Height"], ["K","Kind"], ["CL","CLear"], ["I","Insert"], ["D","Delete"], ["B","Below"], ["L","Left"], ["T","Title"]],
 "TABLESTYLE":[["N","New"], ["S","Set"], ["E","Edit"], ["D","Delete"], ["A","Apply"], ["T","Title"], ["H","Header"], ["M","Margin"], ["B","Borders"], ["X","eXit"], ["Y","Yes"]],
