@@ -69,11 +69,11 @@ const ICON = /^bi-[a-z0-9-]{1,60}$/;
  */
 function runAsOneStep(doc, label, fn, addonId) {
   const failed = (err) => console.warn('add-on ' + addonId + ': its menu entry failed:', err);   // i18n-ignore (developer message)
-  const mark = doc.mark();
+  const release = doc.hold(), mark = doc.mark();
   let out;
-  try { doc.change(label, () => { out = fn(); }); } catch (err) { failed(err); return Promise.resolve(); }
-  if (typeof out?.then !== 'function') return Promise.resolve();
-  return Promise.resolve(out).then(() => doc.squash(mark, label), (err) => { failed(err); doc.squash(mark, label); });
+  try { doc.change(label, () => { out = fn(); }); } catch (err) { release(); failed(err); return Promise.resolve(); }
+  if (typeof out?.then !== 'function') { release(); return Promise.resolve(); }
+  return Promise.resolve(out).then(() => doc.squash(mark, label), (err) => { failed(err); doc.squash(mark, label); }).finally(release);
 }
 
 /** The API one add-on gets. `ctx` = { doc, engine, host, print, redraw, focusCommandLine, registry, kinds, menuEntries }. */

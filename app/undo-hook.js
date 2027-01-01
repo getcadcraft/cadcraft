@@ -14,7 +14,7 @@
 import { makeUndoReporter } from './undo-report.js';
 
 export function mountUndoHook({ doc, engine, host, win = typeof window !== 'undefined' ? window : null }) {
-  const depth = () => doc.undoStack.length;
+  const depth = () => doc.undoDropped + doc.undoStack.length;   // the steps that left the start count, so a step keeps its depth
   const post = (type, data) => { try { win?.dispatchEvent(new CustomEvent('cc-undo-report', { detail: { type, data } })); } catch { /* no window */ } };
   let running = false;
   const rep = makeUndoReporter({ depth, post, undoOne: () => { running = true; try { doc.undo(); } finally { running = false; } }, label: () => doc.undoStack.at(-1)?.label || '' });

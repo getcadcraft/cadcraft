@@ -67,6 +67,7 @@ import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: load(
 
 const LOG_OPS_MAX = 20000;   // 0.13 PERF.28: a step with more operations than this is logged as "everything changed" (noteVersion)
 const LOG_KEEP = 64;         // …and this many versions are kept
+const UNDO_STEPS = 500;      // what Undo keeps (trimUndo)
 export class Doc {
   /** (doc, ops) → void, run inside every change before it is recorded (add-ons, docs/ADDONS-SPEC.md §5.4); static, so a
    *  drawing swapped in from another tab (swapContent) keeps them. */
@@ -101,6 +102,8 @@ export class Doc {
     this.meta = { name: 'Drawing1', units: '', source: '', version: '' };
     this.undoStack = [];
     this.redoStack = [];
+    this.undoDropped = 0;           // steps that left the start of undoStack (trimUndo)
+    Object.defineProperty(this, 'held', { value: 0, writable: true });   // hold(): not part of the drawing, so swapContent leaves it
     this.version = 0;               // bumps on every change (renderers cache on it)
     this.paperOnlySteps = 0;        // steps that changed only sheet objects (modelVersion)
     this.objectOnlySteps = 0;       // steps that changed only objects in the model or on sheets, their order, or which layers show (defsVersion)
@@ -317,7 +320,7 @@ export class Doc {
     this.pending = null;
     if (step.ops.length) {
       this.undoStack.push(step);
-      if (this.undoStack.length > 500) this.undoStack.shift();
+      this.trimUndo();
       this.redoStack.length = 0;
       this.liveHook?.step(step);
       this.version++;
@@ -536,6 +539,22 @@ export class Doc {
 
   /** Undo steps recorded so far — pass to squash() to fold everything after it into one step. */
   mark() { return this.undoStack.length; }
+  /**
+   * Undo keeps the last UNDO_STEPS steps. A mark counts from the oldest one, so while a command, a script or an editing session needs its mark
+   * nothing leaves that end: `const release = doc.hold()` before the mark, release() after the squash. In between, a few extra steps stay, so a
+   * mark taken with no hold is off only when that reserve runs out.
+   */
+  hold() {
+    let on = true;
+    this.held++;
+    return () => { if (on) { on = false; this.held--; this.trimUndo(); } };
+  }
+  trimUndo() {
+    const extra = this.undoStack.length - UNDO_STEPS;
+    if (extra <= 50 || this.held || this.blockEdit || this.refEdit) return;
+    this.undoStack.splice(0, extra);
+    this.undoDropped += extra;
+  }
   squash(mark, label) {
     if (this.undoStack.length - mark < 2) { if (this.undoStack.length > mark) this.undoStack[mark].label = label; return; }
     const steps = this.undoStack.splice(mark);
@@ -730,7 +749,7 @@ export class Doc {
     // the file's current dimension style ($DIMSTYLE, sg-2173): only a name the file's table holds, else Standard
     this.current.dimstyle = typeof dimStyleName === 'string' && !/^standard$/i.test(dimStyleName) && this.dimStyles.has(dimStyleName) ? dimStyleName : null;
     applySession(this, cleanSession(arguments[0]?.session), arguments[0]?.currentLayer);   // FX.840: the current layer ($CLAYER), color, linetype, lineweight, text style and size, the styles' arrowheads
-    this.undoStack.length = 0; this.redoStack.length = 0;
+    this.undoStack.length = 0; this.redoStack.length = 0; this.undoDropped = 0;
     this.version++;
     this.savedVersion = this.version;
     this.emit('load');

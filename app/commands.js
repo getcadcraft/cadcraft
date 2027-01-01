@@ -177,6 +177,7 @@ export class Engine {
     this.invoked = String(name).toUpperCase();   // as typed: -HATCH is the command line only, HATCH opens its panel
     this.host.onCommand?.(cmd.name);
     if (!cmd.quiet) this.host.print(t('cmd.echo', { name: cmd.name }));   // MW.179: an internal step (the right-button drag) is not echoed
+    const release = cmd.tool ? null : this.doc.hold?.();   // its first step stays where `mark` says, however many it makes
     const mark = this.doc.mark();
     this.cmdMark = mark;
     this.stepName = cmd.tool || cmd.noSquash ? null : cmd.name;   // the steps from here on get this name when they are folded into one below; a live session sends each at once (live.js)
@@ -197,6 +198,7 @@ export class Engine {
         this.waiting = null; this.chain = null; this.base = null; this.previewFn = null; this.host.preview([]);
         await this.reactHook.after(cmd, outcome, mark);
       }
+      release?.();
       this.running = this.stepName = null;
       this.waiting = null;
       this.rawReset();           // MW.411
