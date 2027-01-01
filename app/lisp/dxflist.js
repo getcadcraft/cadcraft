@@ -148,6 +148,16 @@ const pt2 = (pairs, code, d = null) => { const v = get(pairs, code); return Arra
  * Pairs → a CadCraft object. `old` (entmod) gives the fields not mentioned; without it (entmake) the type's required
  * codes must be there. Returns { entity } or { error } (an unsupported type, a missing point …).
  */
+/** The drawing's own spelling of a layer or block name (`map` = doc.layers, doc.blocks): a name in other capitals is the same one, as tblsearch
+ *  has it. null when the drawing has none. */
+export function ownName(map, name) {
+  const n = String(name);
+  if (map.has(n)) return n;
+  const u = n.toUpperCase();
+  for (const k of map.keys()) if (k.toUpperCase() === u) return k;
+  return null;
+}
+
 /** Group 7 → the text style: the table's own spelling (ctx.styleName), Standard as no style; a style the drawing does
  *  not have is refused. Returns an error, or null. */
 function styleFrom(pairs, e, ctx) {
@@ -166,7 +176,7 @@ export function fromPairs(pairs, old = null, ctx = {}) {
   const e = old ? { ...old } : {};
   const has = (code) => pairs.some(([c]) => c === code);
   // common
-  if (has(8)) { const l = get(pairs, 8); if (typeof l !== 'string' || !l) return { error: 'bad layer' }; e.layer = l; }
+  if (has(8)) { const l = get(pairs, 8); if (typeof l !== 'string' || !l) return { error: 'bad layer' }; e.layer = ctx.layerName?.(l) ?? l; }
   else if (!old) e.layer = ctx.layer ?? '0';
   if (has(420)) e.color = '#' + (get(pairs, 420) & 0xffffff).toString(16).padStart(6, '0');
   else if (has(62)) { const c = get(pairs, 62); e.color = c === 256 ? null : Math.abs(c) === 0 ? 0 : Math.min(255, Math.abs(c)); }
@@ -263,8 +273,8 @@ export function fromPairs(pairs, old = null, ctx = {}) {
         need(2); need(10);
         e.type = 'insert';
         const p = pt2(pairs, 10, old && { x: old.x, y: old.y });
-        const name = has(2) ? String(get(pairs, 2)) : old.block;
-        if (ctx.blockExists && !ctx.blockExists(name)) return { error: 'no block ' + name };
+        const asked = has(2) ? String(get(pairs, 2)) : old.block, name = ctx.blockName ? ctx.blockName(asked) : asked;
+        if (name === null) return { error: 'no block ' + asked };
         Object.assign(e, { block: name, x: p.x, y: p.y, sx: num(pairs, 41, old?.sx ?? 1) || 1, sy: num(pairs, 42, old?.sy ?? (has(41) ? num(pairs, 41, 1) : 1)) || 1, rot: na(num(pairs, 50, old?.rot ?? 0)) });
         break;
       }

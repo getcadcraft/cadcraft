@@ -14,7 +14,7 @@
  * one while vlax-for walks the block must not shift the others). Every change goes through doc.change, so a routine's
  * edits stay one undo step with its command. Values: numbers, { i }, strings, { bool }, { vla }, { arr, vt }.
  */
-import { objectName, dxfType } from './dxflist.js';
+import { objectName, dxfType, ownName } from './dxflist.js';
 import { entityBounds, txEntity, mTranslate, mRotate, mScale, mAbout, mMirror, explodeEntity, curveLength, entityArea } from '../geom.js';
 import { dimMeasure } from '../dims.js';
 import { bookOf } from '../book-color.js';   // FX.860
@@ -331,7 +331,7 @@ export function vlaCall(H, op, h, args) {
           LINEWEIGHT: () => ({ lineweight: numIn(v) < 0 ? numIn(v) : numIn(v) / 100 }) }[P];
         if (!patch) break;
         if (P === 'FREEZE' && boolIn(v) && doc.current.layer === l.name) return ERR('Invalid layer');
-        if (P === 'NAME' && (l.name === '0' || doc.layers.has(String(v)))) return ERR('Duplicate record name');
+        if (P === 'NAME' && (l.name === '0' || doc.layers.has(String(v)) || ![null, l.name].includes(ownName(doc.layers, v)))) return ERR('Duplicate record name');   // its own name in other capitals is a rename
         doc.setLayer(l.name, patch());
         return true;
       }
@@ -349,7 +349,7 @@ export function vlaCall(H, op, h, args) {
         const e = { ...f.e };
         const p = ptIn(v), n = numIn(v);
         switch (P) {
-          case 'LAYER': if (typeof v !== 'string' || !v) return ERR('Invalid input'); e.layer = v; break;
+          case 'LAYER': if (typeof v !== 'string' || !v) return ERR('Invalid input'); e.layer = ownName(doc.layers, v) ?? v; break;
           case 'COLOR': e.color = n === 256 ? null : n; break;
           case 'LINETYPE': if (/^bylayer$/i.test(String(v))) delete e.lt; else e.lt = String(v); break;
           case 'LINEWEIGHT': if (n === -1) delete e.lw; else e.lw = n < 0 ? n : n / 100; break;
@@ -374,7 +374,7 @@ export function vlaCall(H, op, h, args) {
           case 'ROTATION': if (!Number.isFinite(n) || !('rot' in e || e.type === 'text' || e.type === 'insert')) return ERR('Invalid input'); e.rot = n; break;
           case 'XSCALEFACTOR': if (e.type !== 'insert' || !n) return ERR('Invalid input'); e.sx = n; break;
           case 'YSCALEFACTOR': if (e.type !== 'insert' || !n) return ERR('Invalid input'); e.sy = n; break;
-          case 'NAME': if (e.type !== 'insert' || !doc.blocks.has(String(v))) return ERR('Invalid input'); e.block = String(v); break;
+          case 'NAME': if (e.type !== 'insert' || ownName(doc.blocks, v) === null) return ERR('Invalid input'); e.block = ownName(doc.blocks, v); break;
           case 'CLOSED': if (e.type !== 'poly') return ERR('Invalid input'); e.closed = boolIn(v); break;
           case 'CONSTANTWIDTH': if (e.type !== 'poly') return ERR('Invalid input'); if (n > 0) e.w = n; else delete e.w; break;
           case 'TEXTOVERRIDE': if (e.type !== 'dim') return ERR('Invalid input'); e.text = String(v); delete e.block; break;
@@ -410,7 +410,7 @@ export function vlaCall(H, op, h, args) {
       const r = itemOf(hh.kind, a[0]);
       return r === null ? ERR('Not applicable') : r.error ? r : { vla: r };
     }
-    if (hh.kind === 'Layers' && M === 'ADD') { const n = String(a[0] ?? ''); if (!n) return ERR('Invalid input'); if (!doc.layers.has(n)) doc.setLayer(n, {}); return { vla: { kind: 'Layer', key: n } }; }
+    if (hh.kind === 'Layers' && M === 'ADD') { const n = String(a[0] ?? ''); if (!n) return ERR('Invalid input'); const own = ownName(doc.layers, n); if (own === null) doc.setLayer(n, {}); return { vla: { kind: 'Layer', key: own ?? n } }; }
     if (hh.kind === 'Blocks' && M === 'ADD') {
       const p = ptIn(a[0]), n = String(a[1] ?? '');
       if (!p || !n) return ERR('Invalid input');
@@ -449,8 +449,8 @@ export function vlaCall(H, op, h, args) {
           return add({ type: 'poly', pts, closed: false });
         }
         case 'INSERTBLOCK': {
-          const bn = String(a[1] ?? '');
-          if (!p(0) || !doc.blocks.has(bn)) return ERR('Invalid input');
+          const bn = ownName(doc.blocks, a[1] ?? '');
+          if (!p(0) || bn === null) return ERR('Invalid input');
           return add({ type: 'insert', block: bn, x: p(0).x, y: p(0).y, sx: Number.isFinite(n(2)) ? n(2) : 1, sy: Number.isFinite(n(3)) ? n(3) : 1, rot: Number.isFinite(n(5)) ? n(5) : 0 });
         }
         default: break;

@@ -17,7 +17,7 @@
 import { limitsOf, limitsPatch } from '../limits.js';   // 0.8 D8.2
 import { isRegistered, registerApp, registered, room, ownOf } from '../xdata.js';   // ORS2.11
 import { propsXdata } from '../dwg-props.js';
-import { toPairs, fromPairs, matchFilter, dxfType, layerPairs, blockPairs, ltypePairs, viewPairs, namePairs, I } from './dxflist.js';
+import { toPairs, fromPairs, matchFilter, dxfType, layerPairs, blockPairs, ltypePairs, viewPairs, namePairs, ownName, I } from './dxflist.js';
 import { lassoHits } from '../lasso.js';
 import { findName as findStyle } from '../textstyles.js';
 import { entityBounds, textLayout, snapPoints, SNAP_KINDS, distToEntity, geometricCentre } from '../geom.js';
@@ -484,8 +484,8 @@ export class CadHost {
     if (reg) return reg.set ? reg.set(this, value) : { error: 'read-only' };
     switch (n) {
       case 'CLAYER':
-        if (typeof v !== 'string' || !doc.layers.has(v)) return { error: 'bad value' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
-        doc.setLayer(v, {}, { current: true });
+        if (typeof v !== 'string' || ownName(doc.layers, v) === null) return { error: 'bad value' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
+        doc.setLayer(ownName(doc.layers, v), {}, { current: true });
         return true;
       case 'CECOLOR': {
         const s = String(v).toUpperCase();
@@ -637,7 +637,7 @@ export class CadHost {
     }
     const f = this.find(eref.e);
     if (!f) return { error: 'not found' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
-    const r = fromPairs(pairs, f.e, { blockExists: (n) => this.doc.blocks.has(n), isRegistered: (n) => isRegistered(this.doc, n), styleName: (n) => findStyle(this.doc, n) });   // ORS2.11
+    const r = fromPairs(pairs, f.e, { layerName: (n) => ownName(this.doc.layers, n), blockName: (n) => ownName(this.doc.blocks, n), isRegistered: (n) => isRegistered(this.doc, n), styleName: (n) => findStyle(this.doc, n) });   // ORS2.11
     if (r.error) return r;
     if (f.block) {
       const ents = f.block.entities.slice();
@@ -656,7 +656,7 @@ export class CadHost {
       const name = pairs.find(([c]) => c === 2)?.[1];
       if (typeof name !== 'string' || !name) return { error: 'block name' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
       const b = pairs.find(([c]) => c === 10)?.[1];
-      this.making = { name, base: { x: b?.[0] || 0, y: b?.[1] || 0 }, entities: [] };
+      this.making = { name: ownName(doc.blocks, name) ?? name, base: { x: b?.[0] || 0, y: b?.[1] || 0 }, entities: [] };
       return { made: 'block' };
     }
     if (type === 'ENDBLK') {
@@ -671,10 +671,10 @@ export class CadHost {
       const name = pairs.find(([c]) => c === 2)?.[1];
       if (typeof name !== 'string' || !name) return { error: 'layer name' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
       const col = vnum(pairs.find(([c]) => c === 62)?.[1] ?? I(7)), fl = vnum(pairs.find(([c]) => c === 70)?.[1] ?? I(0));
-      doc.setLayer(name, { color: Math.abs(col) || 7, on: col >= 0, frozen: !!(fl & 1), locked: !!(fl & 4) });
+      doc.setLayer(ownName(doc.layers, name) ?? name, { color: Math.abs(col) || 7, on: col >= 0, frozen: !!(fl & 1), locked: !!(fl & 4) });
       return { made: 'layer' };
     }
-    const r = fromPairs(pairs, null, { layer: doc.current.layer, color: doc.current.color, textHeight: doc.current.textHeight, blockExists: (n) => doc.blocks.has(n), isRegistered: (n) => isRegistered(doc, n), styleName: (n) => findStyle(doc, n) });   // ORS2.11
+    const r = fromPairs(pairs, null, { layer: doc.current.layer, color: doc.current.color, textHeight: doc.current.textHeight, layerName: (n) => ownName(doc.layers, n), blockName: (n) => ownName(doc.blocks, n), isRegistered: (n) => isRegistered(doc, n), styleName: (n) => findStyle(doc, n) });   // ORS2.11
     if (r.error) return r;
     if (bookOf(doc.current) && !pairs.some(([c]) => c === 62 || c === 420)) r.entity.bookColor ??= doc.current.bookColor;   // FX.860: with the current color comes its name
     if (this.making) { this.making.entities.push(r.entity); return { made: 'member' }; }
