@@ -1994,7 +1994,7 @@ async function moveLike(c, copy) {
   let b, once = false;
   for (;;) {
     b = await c.point(t('cmd.stretch.base'), { options: [opt('D', 'Displacement'), ...modes] });
-    if (b.option === 'O') once = kw(await c.keyword(t('cmd.copy.mode'), { options: [opt('S', 'Single'), opt('M', 'Multiple')], default: 'M' }), 'M') === 'S';
+    if (b.option === 'O') once = kw(await c.keyword(t('cmd.copy.mode'), { options: [{ key: 'S', label: 'Single' }, { key: 'M', label: 'Multiple' }], default: 'M' }), 'M') === 'S';   // not opt(): the Option letters list keeps M for Measure
     else if (b.option !== 'M') break;
   }
   let base = b;
