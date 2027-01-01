@@ -14,12 +14,13 @@
  * one while vlax-for walks the block must not shift the others). Every change goes through doc.change, so a routine's
  * edits stay one undo step with its command. Values: numbers, { i }, strings, { bool }, { vla }, { arr, vt }.
  */
-import { objectName, dxfType, styleNames } from './dxflist.js';
+import { objectName, dxfType } from './dxflist.js';
 import { entityBounds, txEntity, mTranslate, mRotate, mScale, mAbout, mMirror, explodeEntity, curveLength, entityArea } from '../geom.js';
 import { dimMeasure } from '../dims.js';
+import { bookOf } from '../book-color.js';   // FX.860
+import { styleNames } from './style-records.js';
 import { currentName as textStyleName, setCurrent as setTextStyle } from '../textstyles.js';
 import { currentName as dimStyleName, setCurrent as setDimStyle } from '../dimstyles.js';
-import { bookOf } from '../book-color.js';   // FX.860
 
 const ERR = (m) => ({ error: 'Automation Error. ' + m });
 const NOTFOUND = ERR('Key not found');

@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * test-cadcraft-lisp-styles.mjs — a LISP routine sees the drawing's own text and dimension styles (tblsearch, tblnext, the vla- collections), and can
- * make a text style current (TEXTSTYLE), as many routines do before they write (lisp/host-cad.js, lisp/dxflist.js, sysvar-table.js, lisp/vla-host.js).
+ * make a text style current (TEXTSTYLE), as many routines do before they write (lisp/style-records.js, sysvar-table.js, lisp/vla-host.js).
  * Usage: node bin/test-cadcraft-lisp-styles.mjs        (npm test; or node tests/bin/test-cadcraft-lisp-styles.mjs from the clone)
  */
 import fs from 'node:fs';
