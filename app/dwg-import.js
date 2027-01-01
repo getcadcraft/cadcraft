@@ -970,7 +970,7 @@ export function layerOverrides(db, ltName = (x) => x) {
           const w = Number(v) >>> 0, how = c === 62 ? 0xc3 : w >>> 24;
           if (how === 0xc2) put(vp, l.name, 'color', '#' + (w & 0xffffff).toString(16).padStart(6, '0'));
           else if (how === 0xc3 || c === 62) { const i = c === 62 ? Math.abs(Number(v)) : w & 0xff; if (i >= 1 && i <= 255) put(vp, l.name, 'color', i); }
-        } else if (m[1] === 'LINETYPE' && c === 343) { const n = ltName(v); if (n) put(vp, l.name, 'lt', n); }
+        } else if (m[1] === 'LINETYPE' && c === 343) { const n = /^0*$/.test(String(v ?? '')) ? 'Continuous' : ltName(v); if (n) put(vp, l.name, 'lt', n); }   // no linetype at all: CadCraft up to 0.17 saved Continuous so
         else if (m[1] === 'LINEWT' && c === 91) { const n = Number(v); if (n >= 0 && n <= 211) put(vp, l.name, 'lw', n / 100); }
         else if (m[1] === 'ALPHA' && c === 440) { const tr = trFrom(Number(v)); if (tr !== undefined) put(vp, l.name, 'tr', tr); }
         else continue;

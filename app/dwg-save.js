@@ -834,6 +834,9 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     });
     return { name, ...(ltHandles.has(name) ? { handle: ltHandles.get(name) } : {}), description: own ? own.description || '' : name, patternLength: pattern.reduceRight((a, v) => a + Math.abs(v), 0) /* summed from the last dash back, as AutoCAD does: the same number to the last digit */, elements };
   });
+  // a viewport's linetype the file has without this handle: Continuous, which every file has, or the same one in other capitals. An entry with a
+  // name the writer knows makes no linetype; it only tells which one the handle means
+  for (const [name, lh] of ltHandles) if (!ltNamesOut.includes(name)) linetypes.push({ name, handle: lh });
   if (doc.meta.ltscale > 0 && doc.meta.ltscale !== 1) header.LTSCALE = doc.meta.ltscale;
   header.PSLTSCALE = doc.meta.psltscale === 1 ? 1 : 0;   // dashes in a viewport as CadCraft draws them: at their size on paper only when the drawing says so (walk.js vpLtScale)
   if (doc.meta.fillmode === 0) header.FILLMODE = 0;   // ORS2.6 (fillmode.js): fills off
