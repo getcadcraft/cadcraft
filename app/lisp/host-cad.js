@@ -29,7 +29,7 @@ import { aciHex } from '../doc.js';   // MW.411: grdraw / grvecs colours
 import { getDrawVar, setDrawVar } from '../drawvars.js';   // s-3261, s-3269
 import { SYSVARS } from '../sysvar-table.js';   // s-3285
 import { watchWindows } from '../script-window.js';   // s-3253
-import { tableRecordOf, recordPairs, modRecord, makeRecord, firstIn } from './records.js';
+import { tableRecordOf, recordPairs, modRecord, makeRecord, makeLayer, firstIn } from './records.js';
 import { bookOf } from '../book-color.js';   // FX.860
 import { textStyleRecords, dimStyleRecords } from './style-records.js';
 
@@ -677,13 +677,7 @@ export class CadHost {
       doc.change('ENTMAKE', () => doc.defineBlock(m));
       return { block: m.name };
     }
-    if (type === 'LAYER') {
-      const name = pairs.find(([c]) => c === 2)?.[1];
-      if (typeof name !== 'string' || !name) return { error: 'layer name' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
-      const col = vnum(pairs.find(([c]) => c === 62)?.[1] ?? I(7)), fl = vnum(pairs.find(([c]) => c === 70)?.[1] ?? I(0));
-      doc.setLayer(ownName(doc.layers, name) ?? name, { color: Math.abs(col) || 7, on: col >= 0, frozen: !!(fl & 1), locked: !!(fl & 4) });
-      return { made: 'layer' };
-    }
+    if (type === 'LAYER') return makeLayer(doc, pairs);
     if (type === 'STYLE' || type === 'LTYPE') return makeRecord(doc, type, pairs);
     const r = fromPairs(pairs, null, { layer: doc.current.layer, color: doc.current.color, textHeight: doc.current.textHeight, layerName: (n) => ownName(doc.layers, n), blockName: (n) => ownName(doc.blocks, n), isRegistered: (n) => isRegistered(doc, n), styleName: (n) => findStyle(doc, n) });   // ORS2.11
     if (r.error) return r;
