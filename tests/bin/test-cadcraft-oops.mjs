@@ -30,6 +30,10 @@ const { addShapeWithFill } = await load('fill.js');
 const { wblockDoc } = await load('wblock.js');
 const Dxf = await load('dxf.js');
 const Dxf2000 = await load('dxf2000.js');
+await load('tables-cmd.js');
+const TC = await load('tables-cad.js');
+const AR = await load('arrays.js');
+await load('arrays-cmd.js');
 
 let passed = 0, failed = 0;
 const same = (got, want, what) => { const g = JSON.stringify(got), w = JSON.stringify(want); if (g === w) passed++; else { failed++; console.log(`  FAIL ${what}\n       wanted: ${w}\n       got:    ${g}`); } };
@@ -73,6 +77,16 @@ const kinds = (h) => h.doc.all().map((e) => e.type);
 { const h = start(line(0, 0, 1, 0)); await run(h, 'ERASE', { select: h.ids }); h.doc.undo(); const said = await run(h, 'OOPS'); same([said.at(-1), h.doc.all().length], ['What was erased last is back already.', 1], 'after Undo brought them back'); }
 { const h = start(line(0, 0, 1, 0), line(0, 1, 1, 1)); await run(h, 'ERASE', { select: [h.ids[0]] }); await run(h, 'ERASE', { select: [h.ids[1]] }); await run(h, 'OOPS'); same([!!h.doc.get(h.ids[0]), !!h.doc.get(h.ids[1])], [false, true], 'only the last ERASE'); }
 { const h = start(line(0, 0, 1, 0)); await run(h, 'ERASE', { select: h.ids }); await run(h, 'NEWLAYOUT'); const n = h.doc.all().length, said = await run(h, 'OOPS'); same([h.doc.space !== h.doc.model, said.at(-1).includes('another sheet'), h.doc.all().length], [true, true, n], 'erased in the model, asked for on a sheet: it says where'); await run(h, 'MODEL'); await run(h, 'OOPS'); same(kinds(h), ['line'], 'and works there'); }
+// a table, an array: the block they are drawn from goes with them, and comes back
+const shape = (h) => JSON.stringify([h.doc.all(), [...h.doc.blocks]]);
+{ const h = start(line(0, 0, 1, 0)); await run(h, 'TABLE', '3', '3', '2.5', '0,0'); const tb = h.doc.all().find((e) => e.type === 'insert'), was = shape(h), name = tb?.block; h.host.selection = new Set(h.doc.all().map((e) => e.id)); await run(h, 'ERASE'); same([h.doc.all().length, h.doc.blocks.has(name)], [0, false], '(a table and its block are erased)');
+  const said = await run(h, 'OOPS'); same([said.at(-1), shape(h) === was, !!TC.tableOf(h.doc.get(tb.id), h.doc)], ['2 objects are back.', true, true], 'OOPS brings back a table'); h.doc.undo(); same([h.doc.all().length, h.doc.blocks.size], [0, 0], 'Undo'); h.doc.redo(); same(shape(h), was, 'Redo');
+  h.doc.undo(); await run(h, 'TABLE', '2', '2', '2.5', '90,0'); const other = h.doc.all()[0]; same(other.block, name, '(a table drawn since takes the free name)'); const mine = JSON.stringify(h.doc.blocks.get(name)); await run(h, 'OOPS'); const back = h.doc.get(tb.id);
+  same([back.block !== name, JSON.stringify(h.doc.blocks.get(name)) === mine, TC.tableOf(back, h.doc)?.cols.length, TC.tableOf(h.doc.get(other.id), h.doc)?.cols.length], [true, true, 3, 2], 'then the old one comes back under another name'); }
+{ const h = start(line(0, 0, 1, 0)); await run(h, 'ARRAYRECT', { select: h.ids }, 'AS', 'Y', 'COU', '3', '2', ''); const e = h.doc.all()[0], was = shape(h); same([h.doc.all().length, !!AR.arrayOf(e)], [1, true], '(an associative array)'); await run(h, 'ERASE', { select: [e.id] }); same([h.doc.all().length, h.doc.blocks.size], [0, 0], '(erased with its blocks)');
+  await run(h, 'OOPS'); same([shape(h) === was, !!AR.arrayOf(h.doc.get(e.id))], [true, true], 'OOPS brings back an associative array');
+  await run(h, 'ERASE', { select: [e.id] }); h.doc.change('x', () => { h.doc.defineBlock({ name: '*U1', base: { x: 0, y: 0 }, entities: [line(0, 0, 9, 9)] }); h.doc.defineBlock({ name: '*U2', base: { x: 0, y: 0 }, entities: [line(0, 0, 8, 8)] }); h.doc.add({ type: 'insert', layer: '0', color: null, block: '*U1', x: 0, y: 0, sx: 1, sy: 1, rot: 0 }); h.doc.add({ type: 'insert', layer: '0', color: null, block: '*U2', x: 0, y: 0, sx: 1, sy: 1, rot: 0 }); });
+  await run(h, 'OOPS'); const b = h.doc.get(e.id), a = AR.arrayOf(b), items = h.doc.blocks.get(b.block).entities; same([items.length, new Set(items.map((x) => x.block)).size, items[0].block === a?.src, h.doc.blocks.get(a?.src)?.entities[0].x2, ['*U1', '*U2'].includes(a?.src)], [6, 1, true, 1, false], 'also when both its block names are taken by then'); }
 { const h = start(line(0, 0, 1, 0), line(0, 1, 1, 1)); await run(h, 'BLOCK', 'Door', '0,0', { select: h.ids }); same(kinds(h), ['insert'], '(BLOCK typed by a person leaves a reference)'); await run(h, 'OOPS'); same(kinds(h), ['line', 'line', 'insert'], 'OOPS after BLOCK'); }
 
 // BASE and INSBASE

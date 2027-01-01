@@ -1962,7 +1962,8 @@ def('TEXTEDIT', ['ED', 'DDEDIT'], async (c) => {
 function erasing(doc, label, fn) {
   const last = doc.undoStack[doc.undoStack.length - 1], map = doc.space, out = doc.change(label, fn), step = doc.undoStack[doc.undoStack.length - 1];
   const gone = step && step !== last ? step.ops.filter((op) => op.map === map && op.before && !op.after && !map.has(op.id)) : [];
-  if (gone.length) doc.erased = { map, gone };
+  // the block of a table or an array goes in the same step
+  if (gone.length) doc.erased = { map, gone, blocks: step.ops.filter((op) => op.block !== undefined && op.before && !op.after).map((op) => op.before) };
   return out;
 }
 
