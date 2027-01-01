@@ -16,7 +16,7 @@ The few that are not the same, or not built:
 - {{cmd:TABLE}}, {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are built.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (557)
+## All commands (562)
 
 | Command | Short names | What it does |
 |---|---|---|
@@ -52,6 +52,7 @@ The few that are not the same, or not built:
 | `AUTOCONSTRAIN` |  | Add coincident, horizontal and vertical constraints where the geometry is already close |
 | `AUTODIM` | `ADIM` | Dimension by rules: overall size, chains along the sides, openings, hole diameters and grid spacing, without repeating what is already dimensioned. |
 | `AUTOSHEET` | `ASH` | Lays out sheets by itself: picks paper and standard scales and places every view with a caption and a title block. |
+| `BASE` |  | Set the drawing's base point: the point that goes to the insertion point when this drawing is put into another one |
 | `BATTMAN` |  | Block attribute manager: order, tags, prompts, defaults and modes of a block's attributes, then its references updated |
 | `BCLOSE` |  | Close the block editor: save the block or discard the changes |
 | `BCONSTRUCTION` | `BCONS` | Block editor: mark objects as construction geometry, or make them ordinary again (BCONS) |
@@ -255,6 +256,7 @@ The few that are not the same, or not built:
 | `ISOLATEOBJECTS` | `ISOLATE` | Show only the selected objects; everything else in this space is hidden until UNISOLATEOBJECTS. Not saved with the drawing. |
 | `ISOPLANE` |  | ISOPLANE: choose the isometric plane to draw on: Left, Top or Right. Enter goes to the next one, as F5 does while isometric drafting is on. |
 | `JOIN` | `J` | Join lines, arcs and polylines that meet end to end into one polyline; lines on one line into one line (J) |
+| `JUSTIFYTEXT` |  | Change the justification of text without moving it |
 | `KINDLAYER` | `LAYERBYKIND` | Choose the layer new dimensions, hatches, tables and other kinds of object go on (KINDLAYER) |
 | `LASER` | `LASERCUT` | Open the Laser panel: send layers to a laser cutter or engraver (GRBL G-code) |
 | `LASSOMODE` |  | Press and drag draws a lasso (1) or a rectangle (0) |
@@ -332,6 +334,7 @@ The few that are not the same, or not built:
 | `OFFSET` | `O` | Parallel copies at a distance |
 | `OFFSETGAPTYPE` |  | OFFSETGAPTYPE: how OFFSET closes the gaps at the outer corners of a polyline. 0 extends the segments, 1 adds an arc, 2 adds a straight cut. Kept for this session. |
 | `OLELIST` | `OLES` | List the OLE objects a drawing carries and put a copy of one's picture where you choose |
+| `OOPS` |  | Bring back what the last ERASE, BLOCK or WBLOCK took away, and keep what you did since |
 | `OPEN` |  | Open a DWG or DXF from this computer |
 | `OPENIN3D` |  | Open this drawing in the 3D modeling app, in a new tab (nothing is uploaded) |
 | `OPENING` |  | Pick a door or window of a wall: the wall and that opening are selected, and Properties shows the opening on its own page. Clicking an opening does the same. |
@@ -406,6 +409,7 @@ The few that are not the same, or not built:
 | `RENAME` | `-RENAME`, `REN` | Rename a layer or a block (every object or reference follows) |
 | `RENDERSTATS` |  | How the screen is drawn here (graphics card or canvas) and how long the redraws took since the last report |
 | `REVCLOUD` | `RC` | Revision cloud: round a rectangle, a polygon, a freehand path or an object (RC) |
+| `REVERSE` |  | Turn lines, polylines and splines round, so their first point becomes the last |
 | `REVIEWCHANGES` | `REVIEW` | Run review rules on what changed between two drawings and list the findings (REVIEWCHANGES) |
 | `REVIEWLINK` |  | Make a link on which others mark up this layout or view in their browser (REVIEWLINK) |
 | `REVNOTE` | `RN` | Pin a review note to a point or an object; it is kept in the drawing (REVNOTE) |
@@ -419,6 +423,7 @@ The few that are not the same, or not built:
 | `SAYSEL` |  | Say what is selected, one sentence each. |
 | `SCALE` | `SC` | Scale objects about a base point |
 | `SCALELISTEDIT` | `SCALELIST` | Add, edit and delete the drawing's own scales; they appear in the viewport and plot scale lists and are saved in the file (SCALELIST) |
+| `SCALETEXT` |  | Give many texts a new height at once, each in its own place |
 | `SCANALIGN` | `SCL` | Align a scanned sheet to two points: move, turn and, if you choose, scale it. |
 | `SCANATTACH` | `SCA`, `SCANIMAGE` | Insert a scanned drawing: a PNG, JPEG or TIFF (one page or all pages of a multi-page file) or a PDF page that is a picture. |
 | `SCANCLEAN` | `SCC` | Make a scanned sheet black and white and remove specks. |
