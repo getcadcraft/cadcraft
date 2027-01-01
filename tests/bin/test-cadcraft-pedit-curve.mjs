@@ -42,6 +42,12 @@ for (const kind of ['fit', 'cubic']) {
   same([G.offsetEntity(c, 1, { x: 10, y: 20 })?.frame, G.polyCorners(c, 'fillet', 0.1).e.frame], [undefined, undefined], kind + ', offset or filleted: an ordinary polyline');
 }
 
+{   // STRETCH: a curve wholly inside the window moves with all its corners, also the ones outside it
+  const c = curvePoly(poly([[0, 0], [0, 12], [10, 12], [10, 0]]), 'cubic'), inside = (y) => (p) => p.x > -1 && p.x < 11 && p.y > -1 && p.y < y;
+  same(at(decurvePoly(G.stretchEntity(c, inside(10), 20, 0))), '20,0 20,12 30,12 30,0', 'STRETCH of a whole curve');
+  same(at(decurvePoly(G.stretchEntity(c, inside(5), 0, -3))), '0,-3 0,12 10,12 10,-3', 'STRETCH of its ends');
+}
+
 // tapering segments
 const taper = poly([[0, 0, 0, 4], [10, 5, 4, 4], [20, 0, 6, 2], [30, 5, 0, 0]]);
 { const f = curvePoly(taper, 'fit', 2); same(wide({ pts: f.pts.slice(0, -1) }), '0 2 | 2 4 | 4 4 | 4 4 | 6 4 | 4 2', 'fit: each part tapers as its segment did'); same(wide(decurvePoly(f)), wide(taper), 'fit, decurved: the widths are back'); }

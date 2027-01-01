@@ -2252,7 +2252,7 @@ export function stretchEntity(e, inside, dx, dy) {
         const j = (i + 1) % n;
         if (hit[i] !== hit[j] && Math.abs(e.pts[i].b || 0) > 1e-12) pts[i].b = keepSagitta(e.pts[i].b, dist(e.pts[i], e.pts[j]), dist(pts[i], pts[j]));
       }
-      return { ...e, pts, ...(e.frame ? { frame: e.frame.map((p) => (inside(p) ? { ...p, ...mv(p) } : p)) } : {}) };
+      return { ...e, pts, ...(e.frame ? { frame: e.frame.map((p) => (hit.every(Boolean) || inside(p) ? { ...p, ...mv(p) } : p)) } : {}) };
     }
     case 'arc': {
       const c = { x: e.cx, y: e.cy }, s = polar(c, e.a0, e.r), t = polar(c, e.a1, e.r);
