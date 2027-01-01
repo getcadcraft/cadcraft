@@ -53,6 +53,7 @@ same(await after(['0,0', '@20,10']), plain, 'the second one from the first, as b
 same(await after(['FI', '2', '0,0', '20,10']), round2, 'Fillet: round corners');
 same(await after(['C', '2', '', '0,0', '20,10']), ['0,2 2,0 18,0 20,2 20,8 18,10 2,10 0,8'], 'Chamfer: Enter takes the first distance for the second');
 same(await after(['C', '1', '3', '0,0', '20,10']), ['0,1 3,0 19,0 20,3 20,9 17,10 1,10 0,7'], 'Chamfer with two distances');
+same(await after(['C', '0', '3', '0,0', '20,10']), plain, 'a chamfer with one distance 0 cuts nothing');
 same(await after(['W', '.5', '0,0', '20,10']), ['0,0 20,0 20,10 0,10 w0.5'], 'Width');
 same(await after(['FI', '5', '0,0', '20,10']), [`0,5,b${c5} 5,0 15,0,b${c5} 20,5,b${c5} 15,10 5,10,b${c5}`], 'a fillet of half the height: round ends');
 same(await after(['FI', '1', 'S', '0,0', '5']), [`0,1,b${c5} 1,0 4,0,b${c5} 5,1 5,4,b${c5} 4,5 1,5,b${c5} 0,4`], 'Square takes them too');
@@ -88,6 +89,15 @@ same(await after(['FI', "1'", '0,0', "10',5'"], start({ units: 'inches', lunits:
   await installLisp.ctx.runHidden(h.eng, '_LISPEVAL', code, { kind: 'eval', text: code }); await wait(5);
   same([h.doc.all().map(poly), !!h.eng.running], [[...round2, ...plain], false], 'LISP: options by word and by letter');
   h.eng.run('U'); await wait(5); same(h.doc.all().length, 0, 'one undo takes back what the routine drew');
+}
+{   // a routine and a script start plain, keep their own settings to their end, and leave the person's alone
+  const h = await run(['FI', '2', '0,0', '20,10']), lisp = async (code) => { const n = h.doc.all().length; await installLisp.ctx.runHidden(h.eng, '_LISPEVAL', code, { kind: 'eval', text: code }); await wait(5); return h.doc.all().slice(n).map(poly); };
+  const two = '(command "_.RECTANG" "0,0" "20,10")';
+  same(await lisp(two), plain, 'LISP after a person set a fillet: plain corners');
+  same(await lisp('(command "_.RECTANG" "_C" 2 2 "0,0" "20,10")' + two), ['0,2 2,0 18,0 20,2 20,8 18,10 2,10 0,8', '0,2 2,0 18,0 20,2 20,8 18,10 2,10 0,8'], 'a routine keeps its own to its end');
+  same(await lisp(two), plain, 'the next one starts plain again');
+  h.eng.scripted = 1; h.eng.scriptRun = {}; await run(['0,0', '20,10'], h); same(h.made, plain, 'a script starts plain'); h.eng.scripted = 0;
+  await run(['0,0', '20,10'], h); same(h.made, round2, 'and the person still has the fillet');
 }
 
 console.log(`${passed} passed, ${failed} failed`);

@@ -107,13 +107,13 @@ export function shapeLabel(c, a, b, text, clear = 0) {
   return { type: 'text', x: L.x + L.off.x * gap, y: L.y + L.off.y * gap, h, rot: L.rot, s: text, ha: 'center', va: 'middle', wf: 1 };
 }
 
-/** The 3-point rectangle: second point gives the length and angle, the third the width. Returns the shape or null. */
-export async function rect3(c, a) {
+/** The 3-point rectangle: second point gives the length and angle, the third the width. `shown` = how the preview draws it. Returns the shape or null. */
+export async function rect3(c, a, shown = (s) => s) {
   c.preview((cur) => [{ type: 'line', x1: a.x, y1: a.y, x2: cur.x, y2: cur.y }]);
   const b = await c.point(t('sfill.rect3.second'), { base: a });
   if (Math.hypot(b.x - a.x, b.y - a.y) < 1e-12) { c.print(t('cmd.rectang.rectangle_needs_width_height')); return null; }
   const make = (cur) => { const p = rect3Points(a, b, cur); return p ? { type: 'poly', closed: true, pts: p.map((q) => ({ x: q.x, y: q.y, b: 0 })) } : null; };
-  c.preview((cur) => { const s = make(cur); return s ? [s] : [{ type: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y }]; });
+  c.preview((cur) => { const s = make(cur); return s ? [shown(s)] : [{ type: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y }]; });
   const w = await c.point(t('sfill.rect3.third'), { base: b });
   c.preview(null);
   const shape = make(w);

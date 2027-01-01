@@ -1395,11 +1395,17 @@ async function squareFromCorner(c) {
   }
 }
 
-/** How RECTANG draws: corners cut off (d1, d2) or rounded (r), line width and turn. Set by its options, kept for the next rectangles. */
-const rectModes = (c) => (c.engine.rectModes ||= { d1: 0, d2: 0, r: 0, w: 0, turn: 0 });
+/** How RECTANG draws: corners cut off (d1, d2) or rounded (r), line width and turn. Set by its options, kept for the next rectangles. A LISP
+ *  routine or a script starts plain and keeps its own to its end: it draws the same whatever the person had set, and leaves that alone. */
+function rectModes(c) {
+  const E = c.engine, plain = () => ({ d1: 0, d2: 0, r: 0, w: 0, turn: 0 }), of = E.running !== 'RECTANG' ? E.done : E.scripted > 0 ? E.scriptRun : null;
+  if (!of) return (E.rectModes ||= plain());
+  if (E.rectRun?.of !== of) E.rectRun = { of, modes: plain() };
+  return E.rectRun.modes;
+}
 /** The rectangle with those corners and that width. big = the corners do not fit: they stay square. */
 function dressed(c, shape) {
-  const m = rectModes(c), cut = m.r > 0 || m.d1 > 0 || m.d2 > 0;
+  const m = rectModes(c), cut = m.r > 0 || (m.d1 > 0 && m.d2 > 0);
   const k = cut ? polyCorners(shape, m.r > 0 ? 'fillet' : 'chamfer', m.r > 0 ? m.r : { method: 'D', d1: m.d1, d2: m.d2 }) : null, big = !!k && k.done < 4;
   return { shape: { ...(k && !big ? k.e : shape), ...(m.w > 0 ? { w: m.w } : {}) }, big };
 }
@@ -1440,7 +1446,7 @@ async function askRectSize(c, area) {
 def('RECTANG', ['REC', 'RECTANGLE'], async (c) => {
   // PLAN2D.6 / PLAN2D.7: the first corner prompt also takes Fill (as WALL does) and 3Point (length and angle, then width; fill-edit.js)
   let a;
-  const m = rectModes(c), modes = [m.r > 0 && t('cmd.rectang.mode.fillet', { v: fmtLen(c, m.r) }), (m.d1 > 0 || m.d2 > 0) && t('cmd.rectang.mode.chamfer', { v: fmtLen(c, m.d1) + ' × ' + fmtLen(c, m.d2) }), m.w > 0 && t('cmd.rectang.mode.width', { v: fmtLen(c, m.w) }), m.turn && t('cmd.rectang.mode.turn', { v: fmt(deg(normAngle(m.turn))) })].filter(Boolean);
+  const m = rectModes(c), modes = [m.r > 0 && t('cmd.rectang.mode.fillet', { v: fmtLen(c, m.r) }), m.d1 > 0 && m.d2 > 0 && t('cmd.rectang.mode.chamfer', { v: fmtLen(c, m.d1) + ' × ' + fmtLen(c, m.d2) }), m.w > 0 && t('cmd.rectang.mode.width', { v: fmtLen(c, m.w) }), m.turn && t('cmd.rectang.mode.turn', { v: fmt(deg(normAngle(m.turn))) })].filter(Boolean);
   if (modes.length) c.print(t('cmd.rectang.modes', { list: modes.join(', ') }));
   for (;;) {
     a = await c.point(t('cmd.area.first'), { options: [opt('C', 'Chamfer'), fillOption(), opt('FI', 'FIllet'), rect3Option(), opt('S', 'Square'), opt('W', 'Width')] });
@@ -1451,7 +1457,7 @@ def('RECTANG', ['REC', 'RECTANGLE'], async (c) => {
   if (a.option === 'S') return squareFromCorner(c);
   if (a.option === '3P') {
     const first = await c.point(t('cmd.area.first'));
-    const shape = await rect3(c, first);
+    const shape = await rect3(c, first, (s) => dressed(c, s).shape);
     if (shape) addRectangle(c, shape);
     return;
   }

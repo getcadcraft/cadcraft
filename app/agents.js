@@ -320,6 +320,7 @@ export async function runInput(engine, doc, host, input, { select = null, label 
   const stopCapture = capture ? capture((s) => { for (const l of String(s ?? '').split('\n')) if (printed.length < 2000) printed.push(l); }) : () => {};
   const onCmd = host.onCommand;
   host.onCommand = (name) => { if (name) cmds.push(name); if (onCmd) onCmd.call(host, name); };
+  if (!engine.scripted) engine.scriptRun = {};   // one script: what its commands keep for each other (RECTANG)
   engine.scripted = (engine.scripted || 0) + 1;   // MW.1255: commands started here are a script's (PURGE asks nothing)
   const win = watchWindows();
   try {
