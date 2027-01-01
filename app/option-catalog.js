@@ -163,6 +163,8 @@ export default {"format":"cadcraft-option-catalog","version":1,"commands": {
 "RENAME":[["LA","LAyer"], ["B","Block"]],
 "REVCLOUD":[["A","Arc length"], ["O","OBject"], ["R","Rectangular"], ["P","Polygonal"], ["F","Freehand"], ["S","Scale"], ["FI","FIxed"], ["AN","ANnotation"], ["Y","Yes"], ["N","No"], ["U","Undo"]],
 "REVOLVE":[["X","X axis of the drawing (y = 0)"], ["Y","Y axis of the drawing (x = 0)"]],
+"ROTATE":[["C","Copy"], ["R","Reference"], ["P","Points"]],
+"SCALE":[["C","Copy"], ["R","Reference"], ["P","Points"]],
 "SCALELISTEDIT":[["A","Add"], ["E","Edit"], ["D","Delete"], ["R","Reset"], ["Y","Yes"], ["N","No"]],
 "SCANALIGN":[["Y","Yes"], ["N","No"]],
 "SCANCLEAN":[["T","Threshold"], ["S","Specks"], ["R","Run"], ["A","Auto"], ["D","Adaptive"], ["L","Level"]],

@@ -318,9 +318,11 @@ export class CadHost {
       }
       // an object snap override ("_non", "_end" …) before a point: the points a routine passes are exact already
       if (typeof a === 'string' && wait && wait.kind === 'point' && OSNAP_OVERRIDE.test(a)) continue;
+      const from = wait.opts?.base;
       this.feed(wait, a);
       await this.settle(wait);
       if (this.win?.hit()) await this.refuseWindow(this.win);
+      if (this.nested && E.waiting === wait && !from && wait.opts?.base) continue;   // the first of two points for a distance or an angle: the same question waits for the second
       if (this.nested && E.waiting === wait && wait.kind !== 'select') {
         // not taken: a wrong answer for this prompt
         E.escape();

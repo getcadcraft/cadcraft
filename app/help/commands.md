@@ -280,14 +280,18 @@ Both show the copies under the pointer before you click, place at most 9999 copi
 Aliases: `RO`.
 
 - `Select objects`, `Specify base point`
-- `Specify rotation angle <last angle>`: degrees, counterclockwise positive; or click a point to rotate toward it.
+- `Specify rotation angle [Copy/Reference] <last angle>`: degrees, counterclockwise positive; or click a point to rotate toward it.
+- `C` (Copy) leaves the objects where they are and rotates a copy of them.
+- `R` (Reference) turns an angle you have into the one you want. `Specify the reference angle`: type it, or click two points along an edge. `Specify the new angle [Points]`: type it, click a point to turn the edge toward it from the base point, or `P` and two points anywhere. To set a wall at an unknown angle level: `R`, its two ends, `0`.
 
 ### SCALE
 
 Aliases: `SC`.
 
 - `Select objects`, `Specify base point`
-- `Specify scale factor`: type a factor such as `0.5` or `2`. A clicked point gives its distance from the base point as the factor.
+- `Specify scale factor [Copy/Reference]`: type a factor such as `0.5` or `2`. A clicked point gives its distance from the base point as the factor.
+- `C` (Copy) leaves the objects as they are and scales a copy of them.
+- `R` (Reference) turns a length you have into the one you want. `Specify reference length`: type it, or click its two ends. `Specify new length [Points]`: type it, click a point that far from the base point, or `P` and two points anywhere. A door 870 wide that should be 900: `R`, `870`, `900`.
 
 ### MIRROR
 
