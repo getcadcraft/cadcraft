@@ -249,11 +249,12 @@ export class Doc {
     return layer;
   }
   layer(name) { return this.layers.get(name) || this.addLayer({ name }); }
-  /** What a new object takes besides layer and colour: the current linetype / lineweight when they are not by layer (C8), and the color book name of the current color (FX.860). */
+  /** What a new object takes besides layer and colour: the current linetype / lineweight when they are not by layer (C8), the current linetype scale when it is not 1 (CELTSCALE), and the color book name of the current color (FX.860). */
   currentStyle() {
     const o = {};
     if (this.current.linetype) o.lt = this.current.linetype;
     if (Number.isFinite(this.current.lineweight)) o.lw = this.current.lineweight;
+    if (this.current.lts > 0 && this.current.lts !== 1) o.lts = this.current.lts;
     if (bookOf(this.current)) o.bookColor = { ...this.current.bookColor };
     return o;
   }
@@ -750,7 +751,7 @@ export class Doc {
     yield* this._m3d.fromFileSteps(in3d, this.meta.units, report);
     materialsOnLoad(this, arguments[0]?.materials ?? null);   // MW.1670 (materials.js; untrusted)
     this.current.layer = '0';
-    this.current.linetype = null; this.current.lineweight = null;
+    this.current.linetype = null; this.current.lineweight = null; this.current.lts = null;
     this.linetypes = new Map((Array.isArray(linetypes) ? linetypes : []).filter((l) => l && typeof l.name === 'string' && l.name && Array.isArray(l.pattern) && l.pattern.length <= 64 && l.pattern.every(Number.isFinite))
       .map((l) => { const shapes = cleanLtShapes(l.shapes); return [l.name, { name: l.name, description: String(l.description || '').slice(0, 255), pattern: l.pattern.slice(), ...(shapes ? { shapes } : {}) }]; }));   // shapes: a complex linetype's shapes and texts (linetypes.js)
     this.current.dim = { ...DIM_DEFAULTS, ...(dimStyle || {}) };

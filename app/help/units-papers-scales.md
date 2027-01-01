@@ -139,7 +139,7 @@ The lists are saved in DWG and DXF as CadCraft's own data. Another program sees 
 
 A layer, or an object, can have a **lineweight** (0.05 to 2.11 mm) and a **linetype** (dashed, hidden, center, phantom, dot…). Set them in the right panel: with nothing selected, {{ui:Linetype}} and {{ui:Lineweight}} under {{ui:Current settings}} are what new objects get ({{ui:By layer}} to follow their layer), and the two under {{ui:Layer …}} are the current layer's own. With objects selected, the same two rows and {{ui:Linetype scale}} change those objects. The commands are {{cmd:LINETYPE}} (`LT`), {{cmd:LWEIGHT}} (`LW`) and {{cmd:LTSCALE}} (`LTS`).
 
-Linetypes show on screen and in plots. Their dashes are in drawing units: a metric drawing uses the ISO sizes (DASHED: 12.7 mm dashes), an inch drawing the inch ones (0.5"). If the dashes look too small or too large, change the drawing's {{ui:Linetype scale}} (LTSCALE): every dash and gap is multiplied by it; an object's own scale multiplies it again. A pattern too fine to see at all is drawn as a solid line.
+Linetypes show on screen and in plots. Their dashes are in drawing units: a metric drawing uses the ISO sizes (DASHED: 12.7 mm dashes), an inch drawing the inch ones (0.5"). If the dashes look too small or too large, change the drawing's {{ui:Linetype scale}} (LTSCALE): every dash and gap is multiplied by it; an object's own scale multiplies it again. Type `CELTSCALE` and a number to give new objects a scale of their own. A pattern too fine to see at all is drawn as a solid line.
 
 ### Linetypes with text and shapes
 

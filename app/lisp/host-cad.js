@@ -28,6 +28,7 @@ import { activeUcs, toWorld as ucsToWorld, toUcs, vecToWorld, vecToUcs } from '.
 import { aciHex } from '../doc.js';   // MW.411: grdraw / grvecs colours
 import { getDrawVar, setDrawVar } from '../drawvars.js';   // s-3261, s-3269
 import { SYSVARS } from '../sysvar-table.js';   // s-3285
+import { linetypeNames, LINEWEIGHTS } from '../linetypes.js';
 import { watchWindows } from '../script-window.js';   // s-3253
 import { tableRecordOf, recordPairs, modRecord, makeRecord, makeLayer, firstIn } from './records.js';
 import { bookOf } from '../book-color.js';   // FX.860
@@ -87,7 +88,7 @@ const SYSVAR_DEFAULTS = {
   CMDECHO: I(1), OSMODE: I(4133), ORTHOMODE: I(0), SNAPMODE: I(0), GRIDMODE: I(0), FILEDIA: I(1), CMDDIA: I(1), EXPERT: I(0), PICKFIRST: I(1),
   PICKADD: I(2), HIGHLIGHT: I(1), PDMODE: I(0), PDSIZE: 0, AUNITS: I(0), AUPREC: I(0), ANGBASE: 0, ANGDIR: I(0), DIMZIN: I(0), ELEVATION: 0,
   THICKNESS: 0, NOMUTT: I(0), QAFLAGS: I(0), DELOBJ: I(1), PEDITACCEPT: I(0), ATTREQ: I(1), ATTDIA: I(0), ATTMODE: I(1), MIRRTEXT: I(0),
-  TEXTSTYLE: 'Standard', DIMSTYLE: 'Standard', CELTSCALE: 1, SNAPANG: 0, WORLDUCS: I(1), UCSORG: [0, 0, 0], UCSXDIR: [1, 0, 0], UCSYDIR: [0, 1, 0],
+  TEXTSTYLE: 'Standard', DIMSTYLE: 'Standard', SNAPANG: 0, WORLDUCS: I(1), UCSORG: [0, 0, 0], UCSXDIR: [1, 0, 0], UCSYDIR: [0, 1, 0],
   VIEWTWIST: 0, MEASUREMENT: I(1), LIMMIN: [0, 0], LIMMAX: [420, 297], SAVETIME: I(10), OSNAPCOORD: I(2), UCSICON: I(3), REGENMODE: I(1), BLIPMODE: I(0),
   OFFSETDIST: -1, FILLETRAD: 0, CHAMFERA: 0, CHAMFERB: 0, POLARANG: Math.PI / 2, TRIMMODE: I(1), LOCALE: 'en', DWGTITLED: I(0), PSLTSCALE: I(1), MAXSORT: I(1000),
 };
@@ -496,8 +497,15 @@ export class CadHost {
         if (doc.current.color === undefined) { doc.current.color = null; return { error: 'bad value' }; }   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
         return true;
       }
-      case 'CELTYPE': doc.current.linetype = /^bylayer$/i.test(String(v)) ? null : String(v); return true;
-      case 'CELWEIGHT': doc.current.lineweight = v === -1 ? null : v < 0 ? v : v / 100; return true;
+      case 'CELTYPE': {
+        const lt = ['ByLayer', 'ByBlock', ...linetypeNames(doc)].find((x) => x.toLowerCase() === String(v).toLowerCase());
+        if (!lt) return { error: 'bad value' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
+        doc.current.linetype = lt === 'ByLayer' ? null : lt; return true;
+      }
+      case 'CELWEIGHT': {
+        if (![-1, -2, -3].includes(v) && !LINEWEIGHTS.some((w) => Math.round(w * 100) === v)) return { error: 'bad value' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
+        doc.current.lineweight = v === -1 ? null : v < 0 ? v : v / 100; return true;
+      }
       case 'TEXTSIZE': if (!(v > 0)) return { error: 'bad value' }; doc.current.textHeight = v; return true;   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
       case 'LUNITS': case 'LUPREC': {
         if (!Number.isInteger(v)) return { error: 'bad value' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
