@@ -56,7 +56,12 @@ def('LEADER', ['LEAD', 'QLEADER', 'LE'], async (c) => {
   }
   if (pts.length < 2) { c.print(t('cmd.leader.few')); return; }
   const e = make(pts), width = quick ? await c.distance(t('cmd.leader.width'), { default: 0 }) : 0;
-  if (asFrame) { const tol = await tolHooks.content(c); if (tol) { c.add({ ...e, tol }); c.print(t('cmd.leader.done')); return; } c.add(e); c.print(t('cmd.leader.nonote')); return; }
+  if (given && !quick && E.ahead?.()[0] === '' && /^_?(N|NONE|M|MTEXT|T|TOLERANCE)$/i.test(E.ahead()[1]) && (await c.string(t('cmd.leader.note'), { raw: true })) === '') {   // the options after an empty first line
+    const k = await c.keyword(t('cmd.leader.annotation'), { options: [{ key: 'N', label: 'None' }, { key: 'M', label: 'Mtext' }, { key: 'T', label: 'Tolerance' }], default: 'M' }), key = k?.option || k;
+    if (key === 'N') { c.add(e); c.print(t('cmd.leader.nonote')); return; }
+    if (key === 'T') asFrame = true;
+  }
+  if (asFrame) { const tol = await tolHooks.content?.(c); if (tol) { c.add({ ...e, tol }); c.print(t('cmd.leader.done')); return; } c.add(e); c.print(t('cmd.leader.nonote')); return; }
   const textPart = leaderGeometry({ ...e, s: ' ' }).find((x) => x.type === 'text');
   const r = mleaderHooks.words ? await mleaderHooks.words(c, { ...textPart, s: '', layer: e.layer, color: e.color }) : null;
   const s = r ? String(r.s ?? '') : '';

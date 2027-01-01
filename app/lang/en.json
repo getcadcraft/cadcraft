@@ -4295,6 +4295,10 @@
   "tcount.overwrite": "Overwrite",
   "tcount.prefix": "Prefix",
   "tcount.suffix": "Suffix",
+  "tcount.attdef": {
+    "one": "{n} attribute definition stays as it is.",
+    "other": "{n} attribute definitions stay as they are."
+  },
   "tcount.done": {
     "one": "{n} text is numbered.",
     "other": "{n} texts are numbered."
@@ -4306,6 +4310,8 @@
     "one": "{n} text turned.",
     "other": "{n} texts turned."
   },
+  "cmd.leader.note": "Enter first line of annotation text or <options>",
+  "cmd.leader.annotation": "Enter an annotation option [Tolerance/None/Mtext] <Mtext>",
   "cmd.leader.width": "Specify text width",
   "layobj.cur.help": "Move the objects you select to the current layer",
   "layobj.cur.select": "Select objects to be changed to the current layer",

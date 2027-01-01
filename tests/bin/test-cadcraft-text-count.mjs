@@ -23,6 +23,8 @@ await load('leader-cmd.js');
 const TC = await load('text-count-cmd.js');
 const { textCorners } = await load('geom.js');
 const { runInput } = await load('agents.js');
+const { parseMacro, playSteps } = await load('macro.js');
+const { decimalComma } = await load('decimalcomma.js');
 
 let passed = 0, failed = 0;
 const same = (got, want, what) => { const g = JSON.stringify(got), w = JSON.stringify(want); if (g === w) passed++; else { failed++; console.log(`  FAIL ${what}\n       wanted: ${w}\n       got:    ${g}`); } };
@@ -76,6 +78,34 @@ for (const [code, want, what] of [
 { const h = start(); await run(h, 'MTEXT', '0,0', '50,-20'); await wait(20); same([notes(h), h.host.boxes], [[['text', 'typed in the box', 50]], 1], 'typed by a person, MTEXT opens the box as before'); }
 { const h = start(); await run(h, 'QLEADER', '0,0', '5,5', '9,5', '12,5', ''); await wait(20); same([notes(h), h.host.boxes, h.ask], [[['mleader', 'typed in the box', 4]], 1, ''], 'typed by a person, QLEADER is LEADER: as many points as you like, no width'); }
 
+{ const h = start(); await lisp(h, '(command "_.LEADER" "0,0" "5,5" "" "" "_N")'); same([notes(h), h.ask, h.said.some((s) => /Unknown command/.test(s))], [[['mleader', '', 2]], '', false], 'LEADER: None after an empty line'); }
+{ const h = start(); await lisp(h, '(command "_.LEADER" "0,0" "5,5" "" "" "_M" "Note" "")'); same([notes(h), h.ask], [[['mleader', 'Note', 2]], ''], 'LEADER: Mtext after an empty line'); }
+{ const h = start(); await lisp(h, '(command "_.MTEXT" "0,0" "50,-20" "One\\\\PTwo {\\\\C1;red}" "")'); const e = h.doc.all()[0]; same([e.s, /\\C1;/.test(e.mt || '')], ['One\nTwo red', true], 'the codes in the words of a routine are read'); }
+for (const [text, want, boxes, what] of [
+  ['MTEXT 0,0 50,-20\nCIRCLE 0,0 5\n', [['text', 'typed in the box', 50], ['circle', null]], 1, 'a script without words: the box, then the next command'],
+  ['LEADER 0,0 5,5 \nCIRCLE 0,0 5\n', [['mleader', 'typed in the box', 2], ['circle', null]], 1, 'the same for LEADER'],
+  ['MTEXT 0,0 50,-20\nLINE 0,0 1,1 \nCIRCLE 0,0 5\n', [['text', 'typed in the box', 50], ['line', null], ['circle', null]], 1, 'a next command that ends with Enter'],
+  ['MTEXT 0,0 50,-20\nLine to be removed\n\nCIRCLE 0,0 5\n', [['text', 'Line to be removed', 50], ['circle', null]], 0, 'words that begin with the name of a command'],
+]) { const h = start(); await script(h, text); same([notes(h), h.host.boxes, h.ask], [want, boxes, ''], what); }
+
+// toolbar buttons: a pause is the person's
+async function button(h, macro, ...person) {
+  const { steps } = parseMacro(macro);
+  await playSteps(steps, h.eng, { answered: async () => { h.eng.text(person.shift()); await wait(8); } }); await wait(20);
+  h.ask = h.eng.running ? h.eng.promptText() : ''; if (h.ask) { h.eng.escape(); await wait(2); }
+}
+for (const [macro, want, boxes, what] of [
+  ['^C^C_MTEXT \\\\Hello;;', [['text', 'Hello', 5]], 0, 'MTEXT: two pauses, then the words'],
+  ['^C^C_MTEXT \\@50,-20;Hello world;;', [['text', 'Hello world', 50]], 0, 'a space in the words is a space'],
+  ['^C^C_MTEXT \\@50,-20;One;Two  three;;', [['text', 'One\nTwo  three', 50]], 0, 'two lines'],
+  ['^C^C_MTEXT \\\\', [['text', 'typed in the box', 5]], 1, 'no words: the box'],
+  ['^C^C_MLEADER \\\\Note;;', [['mleader', 'Note', 2]], 0, 'MLEADER'],
+  ['^C^C_LEADER \\\\;Note;;', [['mleader', 'Note', 2]], 0, 'LEADER'],
+  ['^C^C_QLEADER \\\\;0;Note;;', [['mleader', 'Note', 2]], 0, 'QLEADER with a width'],
+  ['^C^C_QLEADER \\\\;;Note;;', [['mleader', 'Note', 2]], 0, 'QLEADER with Enter for the width'],
+  ['^C^C_CIRCLE \\5;^C^C_LINE 0,0 1,1;;', [['circle', null], ['line', null]], 0, 'spaces elsewhere are Enter, as before'],
+]) { const h = start(); await button(h, macro, '0,0', '5,5'); same([notes(h), h.host.boxes, h.ask, h.eng.ahead ?? null], [want, boxes, '', null], 'a button, ' + what); }
+
 // TCOUNT
 const said = (h) => h.ids.map((id) => h.doc.get(id).s);
 { const h = start(text(0, 0, 'A'), text(20, 0, 'B'), text(10, 0, 'C')), [a, b, c] = h.ids, steps = h.doc.undoStack.length; const s = await run(h, 'TCOUNT', { select: [b, a, c] }, '', '', ''); same([said(h), s.at(-1), h.doc.undoStack.length - steps], [['2 A', '1 B', '3 C'], '3 texts are numbered.', 1], 'TCOUNT: as selected, from 1, before the text, one undo step'); }
@@ -86,10 +116,18 @@ const said = (h) => h.ids.map((id) => h.doc.get(id).s);
 { const h = start(text(0, 0, 'A'), { type: 'circle', layer: '0', color: null, cx: 0, cy: 0, r: 1 }); await lisp(h, '(command "_.TCOUNT" (ssget "_X") "" "_X" "3,1" "_P")'); same([h.doc.get(h.ids[0]).s, h.ask], ['3 A', ''], 'TCOUNT in a routine; the circle is left out'); }
 same([TC.countSpec('1,2,3'), TC.countSpec(''), TC.countSpec('5 2')], [null, null, { start: 5, step: 2, places: 0 }], 'what counts as a start and a step');
 
+{ const num = (s, n) => Array.from({ length: n }, (_, i) => TC.countText(TC.countSpec(s), i)); same([num('1/2,1/2', 3), num('10/4', 2), num('0.3,-0.1', 4), num('1,1/3', 2)], [['0.5', '1.0', '1.5'], ['2.5', '3.5'], ['0.3', '0.2', '0.1', '0.0'], ['1.000000', '1.333333']], 'fractions keep the decimals they need; no -0.0'); }
+{ const h = start(text(0, 100, 'Title', { h: 50 }), ...[10, 5, 0].flatMap((y) => [text(0, y, 'a'), text(30, y, 'b')])); await run(h, 'TCOUNT', { select: h.ids }, 'Y', '1', 'O'); same(said(h), ['1', '2', '3', '4', '5', '6', '7'], 'a large title does not put the small rows together'); }
+{ const h = start(text(0, 0, 'A'), text(9, 0, 'NO', { attdef: { tag: 'NO', prompt: '', def: '' } })); const s = await run(h, 'TCOUNT', { select: h.ids }, 'X', '1', 'P'); same([said(h), s.some((x) => x.startsWith('1 attribute definition stays'))], [['1 A', 'NO'], true], 'attribute definitions are left out'); }
+{ const h = start(text(0, 0, 'A'), text(9, 0, 'B')); decimalComma.on = true; await run(h, 'TCOUNT', { select: h.ids }, 'X', '1,5;0,5', 'O'); same(said(h), ['1.5', '2.0'], 'with the decimal comma'); decimalComma.on = false; }
+same(TC.countOrder(Array.from({ length: 200000 }, (_, i) => text(i, 0, 'x')), 'X').length, 200000, 'very many texts');
+
 // TORIENT
 const mid = (e) => { const k = textCorners(e); return [R((k[0].x + k[2].x) / 2), R((k[0].y + k[2].y) / 2)]; }, deg = (e) => R((e.rot || 0) * 180 / Math.PI);
 { const h = start(...[0, 45, 90, 135, 180, 269, 271].map((a, i) => text(i * 20, 0, 'Word', { rot: a * Math.PI / 180 }))), was = h.ids.map((id) => mid(h.doc.get(id))); const s = await run(h, 'TORIENT', { select: h.ids }, ''); same([h.ids.map((id) => deg(h.doc.get(id))), s.at(-1)], [[0, 45, 90, 315, 0, 89, 271], '3 texts turned.'], 'TORIENT: only what reads upside down is turned'); same(h.ids.map((id) => mid(h.doc.get(id))), was, 'each about its own middle'); }
 { const h = start(text(0, 0, 'Word', { rot: 1 }), text(9, 0, 'Two\nlines', { va: 'top' })), was = h.ids.map((id) => mid(h.doc.get(id))); await run(h, 'TORIENT', { select: h.ids }, '30'); same([h.ids.map((id) => deg(h.doc.get(id))), h.ids.map((id) => mid(h.doc.get(id)))], [[30, 30], was], 'an angle for all'); await lisp(h, '(command "_.TORIENT" (ssget "_X") "" 90)'); same([h.ids.map((id) => deg(h.doc.get(id))), h.ask], [[90, 90], ''], 'TORIENT in a routine'); }
+
+{ const h = start(text(0, 0, 'Word', { rot: 1 })); h.doc.change('x', () => h.doc.setMeta({})); h.doc.ucs = { x: 0, y: 0, ang: Math.PI / 6 }; await run(h, 'TORIENT', { select: h.ids }, '0'); same(deg(h.doc.get(h.ids[0])), 30, 'the angle follows the UCS, as in MTEXT'); }
 
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

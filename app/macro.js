@@ -7,6 +7,9 @@
  *               'send' = type the text and press Enter; 'enter' = Enter alone; 'pause' = wait for the person's own answer
  *     repeat    the macro started with * (run it again each time it ends, until Esc)
  *     commands  the command names it starts (the first word after a cancel, or at the start), upper case, prefixes off
+ *     A step that a space ended has `space: true`: at a prompt for a text with spaces playSteps types the space instead.
+ *   playSteps(steps, engine, { toggle, stopped, answered }) → false when `stopped()` said so. Types them; engine.ahead gives the steps to come
+ *   stepsAhead(steps, i)        → the answers after step i, up to the next ^C; a pause is "\\", as in a LISP routine
  *     notes     what was left out or not understood, as keys + fills for t() ({ key, fills })
  *
  * Syntax read: ^C cancel; ^M, ; and a space = Enter; \ = pause for input; ^O ortho, ^G grid (toggles); ^P, ^I and ^Q
@@ -64,13 +67,14 @@ export function parseMacro(text, { getvar = () => '' } = {}) {
   const commands = [];
   if (src.startsWith('*')) { repeat = true; src = src.slice(1); }
   const word = (w) => w.replace(/^['_.]+/, '').replace(/^['_.]+/, '');
-  const flush = (enter) => {
+  const flush = (enter, space = false) => {
+    const by = enter && space ? { space: true } : {};
     if (buf) {
       let txt = buf;
       if (atCommand) { txt = word(txt); if (txt) commands.push(txt.toUpperCase()); }
-      steps.push({ kind: 'send', text: txt });
+      steps.push({ kind: 'send', text: txt, ...by });
       atCommand = false;
-    } else if (enter) steps.push({ kind: 'enter' });
+    } else if (enter) steps.push({ kind: 'enter', ...by });
     buf = '';
   };
   for (let i = 0; i < src.length; i++) {
@@ -86,11 +90,48 @@ export function parseMacro(text, { getvar = () => '' } = {}) {
       notes.push({ key: 'mytools.note.control', fills: { key: '^' + k } });
       continue;
     }
-    if (ch === ';' || ch === ' ') { flush(true); continue; }
+    if (ch === ';' || ch === ' ') { flush(true, ch === ' '); continue; }
     if (ch === '\\') { flush(false); steps.push({ kind: 'pause' }); continue; }
     buf += ch;
   }
   flush(false);
   // a command typed with no Enter after it at the end still runs (AutoCAD sends what is left)
   return { steps, repeat, commands: [...new Set(commands)], notes };
+}
+
+export function stepsAhead(steps, i) {
+  const out = [];
+  for (const x of steps.slice(i + 1)) {
+    if (x.kind === 'cancel') break;
+    if (x.kind !== 'toggle') out.push(x.kind === 'send' ? x.text : x.kind === 'pause' ? '\\' : '');
+  }
+  return out;
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+/** `answered(waiting)` waits until the person has answered that prompt. */
+export async function playSteps(steps, engine, { toggle = () => {}, stopped = () => false, answered }) {
+  /** With engine.ahead set to what comes after step i, as a command may look at it while the button or the person answers (purge-line.js). */
+  const ahead = async (i, fn) => {
+    const next = engine.ahead = () => stepsAhead(steps, i);
+    try { await fn(); } finally { if (engine.ahead === next) engine.ahead = null; }   // another button may have begun meanwhile
+  };
+  for (let i = 0; i < steps.length; i++) {
+    if (stopped()) return false;
+    const s = steps[i];
+    if (s.kind === 'cancel') { if (engine.busy) { engine.escape(); await engine.done; } continue; }
+    if (s.kind === 'toggle') { toggle(s.what); continue; }
+    if (s.kind === 'pause') {
+      await tick();
+      if (engine.busy && engine.waiting) await ahead(i, () => answered(engine.waiting));
+      continue;
+    }
+    let text = s.kind === 'send' ? s.text : '';
+    if (engine.expects === 'string' && engine.waiting?.opts?.raw) {   // words: a space is a space there
+      while (steps[i].space && ['send', 'enter'].includes(steps[i + 1]?.kind)) text += ' ' + (steps[++i].text ?? '');
+    }
+    await ahead(i, async () => { engine.text(text); await tick(); });
+  }
+  return !stopped();
 }
