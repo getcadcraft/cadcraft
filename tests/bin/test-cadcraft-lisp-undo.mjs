@@ -41,10 +41,12 @@ async function check(what, text, want, after = [2, 0]) {
   if (want[1]) r.doc.undo();
   same([r.error, now, has(r.doc)], ['', want, after], what);
 }
-for (const [a, b] of [['_BE', '_E'], ['_.Begin', '_.End'], ['BEGIN', 'end'], ['_BEG', '_EN']]) await check(`UNDO ${a} … UNDO ${b}`, `(command "_.UNDO" "${a}") ${LINE(1)}${LINE(2)}(command "_.UNDO" "${b}")`, [2, 2]);
+for (const [a, b] of [['_G', '_E'], ['_Group', '_End'], ['_BE', '_E'], ['_.Begin', '_.End'], ['BEGIN', 'end'], ['_BEG', '_EN']]) await check(`UNDO ${a} … UNDO ${b}`, `(command "_.UNDO" "${a}") ${LINE(1)}${LINE(2)}(command "_.UNDO" "${b}")`, [2, 2]);
 await check('the group is one step for U in the routine', `${LINE(1)}(command "_.UNDO" "_BE") ${LINE(2)}${LINE(3)}(command "_.UNDO" "_E") (command "_.U")`, [2, 1]);
 await check('vla-StartUndoMark and vla-EndUndoMark do the same', `(vl-load-com) (setq d (vla-get-activedocument (vlax-get-acad-object))) ${LINE(1)}(vla-startundomark d) ${LINE(2)}${LINE(3)}(vla-endundomark d) (command "_.U")`, [2, 1]);
 await check('all in one (command …)', '(command "_.UNDO" "_BE" "_.LINE" "0,0" "1,1" "" "_.LINE" "0,0" "2,1" "" "_.UNDO" "_E" "_.U")', [2, 0]);
+await check('a second Begin ends the group before it', `(command "_.UNDO" "_BE") ${LINE(1)}${LINE(2)}(command "_.UNDO" "_BE") ${LINE(3)}${LINE(4)}(command "_.UNDO" "_E") (command "_.U")`, [2, 2]);
+await check('a command right after UNDO, in one call, as before', `${LINE(1)}${LINE(2)}${LINE(3)}${LINE(4)}(command "_.UNDO" "_.LINE" "0,0" "5,5" "") (command "_.UNDO" "_.UNDO" "_U")`, [2, 1]);
 await check('End with no Begin', `${LINE(1)}${LINE(2)}(command "_.UNDO" "_E") (command "_.U")`, [2, 1]);
 await check('Mark and Back', `${LINE(1)}(command "_.UNDO" "_M") ${LINE(2)}${LINE(3)}(command "_.UNDO" "_B")`, [2, 1]);
 await check('two marks', `(command "_.UNDO" "_M") ${LINE(1)}(command "_.UNDO" "_M") ${LINE(2)}(command "_.UNDO" "_B") (command "_.UNDO" "_B")`, [2, 0]);
@@ -59,6 +61,22 @@ await check('Auto and Control change nothing', `(command "_.UNDO" "_A" "_OFF") (
 {   // a mark is a place in the drawing's history, for the next routine too
   const h = start(); await run('(command "_.UNDO" "_M")', h); h.doc.change('USER', () => h.doc.add({ type: 'point', x: 3, y: 0, layer: '0' })); await run(LINE(1), h);
   await run('(command "_.UNDO" "_B")', h); same(has(h.doc), [2, 0], 'Mark in one routine, Back in a later one');
+}
+{   // a mark belongs to its drawing
+  const h = start(); h.doc.undo(); h.doc.undo(); await run('(command "_.UNDO" "_M")', h); h.doc.load({ entities: [] });
+  for (const x of [3, 4]) h.doc.change('USER', () => h.doc.add({ type: 'point', x, y: 0, layer: '0' })); await run('(command "_.UNDO" "_B")', h);
+  same(has(h.doc), [2, 0], 'a mark of another drawing: nothing is undone');
+}
+{   // tabs: the drawings trade places in the same Doc (doctabs.js)
+  const h = start(), other = new Doc(), back = () => run('(command "_.UNDO" "_B")', h), point = (x) => h.doc.change('USER', () => h.doc.add({ type: 'point', x, y: 0, layer: '0' }));
+  await run('(command "_.UNDO" "_M")', h); point(3);
+  h.doc.swapContent(other); point(4); await back(); same(has(h.doc), [1, 0], 'Back in another tab: that drawing has no mark');
+  h.doc.swapContent(other); await back(); same(has(h.doc), [2, 0], 'back in the first tab, its mark is still there');
+}
+{   // a mark between a routine's own lines, which are one step afterwards
+  const h = start(); await run('(command "_.UNDO" "_M")', h); for (const x of [3, 4]) h.doc.change('USER', () => h.doc.add({ type: 'point', x, y: 0, layer: '0' }));
+  await run(`${LINE(1)}${LINE(2)}(command "_.UNDO" "_M") ${LINE(3)}`, h); await run('(command "_.UNDO" "_B")', h);
+  same(has(h.doc), [4, 3], 'that mark is gone, and no older one is used for it');
 }
 {   // a routine that stopped between Begin and End
   const h = start(); await run('(command "_.UNDO" "_BE") (car 1)', h); for (const x of [3, 4]) h.doc.change('USER', () => h.doc.add({ type: 'point', x, y: 0, layer: '0' }));

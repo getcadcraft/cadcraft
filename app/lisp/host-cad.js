@@ -19,17 +19,17 @@ import { isRegistered, registerApp, registered, room, ownOf } from '../xdata.js'
 import { propsXdata } from '../dwg-props.js';
 import { toPairs, fromPairs, matchFilter, dxfType, layerPairs, blockPairs, ltypePairs, viewPairs, namePairs, I } from './dxflist.js';
 import { lassoHits } from '../lasso.js';
+import { matchOption } from '../optionkeys.js';
 import { findName as findStyle } from '../textstyles.js';
 import { entityBounds, textLayout, snapPoints, SNAP_KINDS, distToEntity, geometricCentre } from '../geom.js';
 import { t } from '../i18n.js';
 import { vlaCall } from './vla-host.js';
 import { curveCall, NOT_A_CURVE } from './curve.js';   // MW.173: vlax-curve-…
+import { UndoOptions } from './undo-options.js';
 import { activeUcs, toWorld as ucsToWorld, toUcs, vecToWorld, vecToUcs } from '../ucs.js';
 import { aciHex } from '../doc.js';   // MW.411: grdraw / grvecs colours
 import { getDrawVar, setDrawVar } from '../drawvars.js';   // s-3261, s-3269
 import { SYSVARS } from '../sysvar-table.js';   // s-3285
-import { UndoOptions } from './undo-options.js';
-import { matchOption } from '../optionkeys.js';
 import { watchWindows } from '../script-window.js';   // s-3253
 import { bookOf } from '../book-color.js';   // FX.860
 
@@ -302,10 +302,9 @@ export class CadHost {
         const was = asks; asks = null;
         if (was === 'more') { if (this.undoOptions.takeMore(a)) continue; } else {
           const r = this.undoOptions.take(isI(a) ? vnum(a) : a);
-          if (!r) throw new Error(t('lisp.cmd.badinput', { value: describe(a) }));
-          await undo(r.undo || 0);
-          if (r.more) asks = 'more';
-          continue;
+          if (r) { await undo(r.undo || 0); if (r.more) asks = 'more'; continue; }
+          if (typeof a !== 'string' || !this.lookup?.(a.replace(/^[_.']+/, ''))) throw new Error(t('lisp.cmd.badinput', { value: describe(a) }));
+          await undo(1);   // "_.UNDO" "_.LINE" …: one step back, then that command
         }
       }
       if (!this.nested) {
@@ -372,7 +371,8 @@ export class CadHost {
     if (!n || !w || typeof a !== 'string' || ['string', 'select', 'raw', 'grab'].includes(w.kind) || OSNAP_OVERRIDE.test(a)) return false;
     if (!(this.lastStep() !== n.top || (SETTINGS_ONLY.has(n.name) && !n.picked))) return false;
     const name = a.replace(/^[_.]+/, '').toUpperCase(), cmd = name.length > 1 ? this.lookup?.(name) : null;
-    return !!cmd && cmd.name.replace(/^-/, '') === name.replace(/^-/, '') && !matchOption(name, w.opts?.options || []) && (w.opts?.accept?.(a) ?? null) === null;
+    if (!cmd || cmd.name.replace(/^-/, '') !== name.replace(/^-/, '')) return false;
+    return /^_?\./.test(a) || (!matchOption(name, w.opts?.options || []) && (w.opts?.accept?.(a) ?? null) === null);   // a dot names a command, never an option: "_.UNDO" while LINE asks
   }
 
   start(cmd) {

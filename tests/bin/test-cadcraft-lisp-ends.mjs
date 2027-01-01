@@ -49,6 +49,7 @@ await goes('POINT with a last Enter, as before', '(command "_.POINT" "1,1" "")',
 await goes('EXPLODE with an entity name', '(command "_.EXPLODE" (entlast))', ['circle', 'circle']);
 await goes('EXPLODE with a last Enter, as before', '(command "_.EXPLODE" (entlast) "")', ['circle', 'circle']);
 await goes('LINE left open', '(command "_.LINE" "0,0" "1,1" "2,2")', ['line', 'line']);
+await goes('LINE left open, then UNDO End: LINE has an Undo of its own', '(command "_.UNDO" "_BE") (command "_.LINE" "0,0" "1,1" "2,2") (command "_.UNDO" "_E")', ['line', 'line']);
 await goes('COPY left open', '(command "_.COPY" (entnext) "" "0,0" "5,5")', ['line']);
 for (const [c, a] of [['FILLET', '"_R" "1"'], ['CHAMFER', '"_D" "1" "1"'], ['-DIMSTYLE', '"_R" "Standard"'], ['DIMSTYLE', '"_R" "Standard"']]) await goes(c + ' with a setting only', `(command "_.${c}" ${a})`, []);
 {
@@ -61,6 +62,7 @@ for (const [c, a] of [['FILLET', '"_R" "1"'], ['CHAMFER', '"_D" "1" "1"'], ['-DI
   let r = await run('(command "_.TEXT" "0,0" "2.5" "0")'); same([r.error, r.made], ['', []], 'TEXT with no text yet makes none');
   r = await run('(command "_.LINE" "0,0")'); same([r.error, r.made], ['', []], 'LINE with one point makes none');
   r = await run('(command "_.LINE" "0,0" "1,1") (command "2,2" "")'); same([r.error, r.made, r.open], ['', ['line', 'line'], ''], 'the next (command …) may go on with the same LINE');
+  r = await run('(command "_.LINE" "0,0" "1,1" "2,0") (command "_U" "")'); same([r.error, r.made.length, r.open], ['', 1, ''], 'U while LINE asks takes back its last point');
   r = await run('(command "_.LINE" "0,0" "1,1" "2,0") (command "_Close")'); same([r.error, r.made.length, r.open], ['', 3, ''], 'an option of the open command is its answer');
   r = await run('(command "_.CIRCLE" "0,0") (command "_.LINE" "0,0" "1,1" "")'); same([/LINE/.test(r.error), r.made], [true, []], 'a command that has done nothing yet still refuses a wrong answer');
 }
