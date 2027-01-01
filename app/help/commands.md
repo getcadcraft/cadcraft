@@ -27,9 +27,10 @@ Aliases: `L`. Straight segments, each its own object.
 Aliases: `PL`. One polyline of line and arc segments.
 
 - `Specify start point`
-- `Specify next point [Arc/Close/Undo/Fill]` (Close once there are two segments)
+- `Specify next point [Arc/Close/Halfwidth/Undo/Width/Fill]` (Close once there are two segments)
+- `W` (Width) asks `Specify starting width` and `Specify ending width <starting width>` for the next segment; the ones after it go on with the ending width. `H` (Halfwidth) asks for half of each, from the center line to the edge. An arrow: `W`, `0`, `2`, then its end point. Every new polyline starts with no width; {{cmd:PEDIT}} gives a finished one a width.
 - `F` (Fill): None, Solid, Hatch, Brick or Timber, as WALL's fill option. A polyline you close gets that fill as its own: see {{cmd:SHAPEFILL}}. The fill stays set for the next shapes.
-- `A` switches to arcs: `Specify endpoint of arc [Line/CLose/Undo]`. Each arc continues tangent to the segment before. `L` goes back to lines, `CL` closes with an arc.
+- `A` switches to arcs: `Specify endpoint of arc [Line/CLose/Halfwidth/Undo/Width]`. Each arc continues tangent to the segment before. `L` goes back to lines, `CL` closes with an arc.
 - Enter ends; the polyline stays open. {{key:Esc}}, or starting another command, also ends it and keeps the segments already placed.
 - The zoom buttons and menu entries work in the middle of any command: the view changes and the command goes on. {{key:Esc}} during a zoom window ends only the zoom.
 

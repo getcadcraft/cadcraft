@@ -148,7 +148,7 @@ export default {"format":"cadcraft-option-catalog","version":1,"commands": {
 "PEDIT":[["M","Multiple"], ["Y","Yes"], ["N","No"], ["J","Join"], ["W","Width"], ["F","Fit"], ["S","Spline"], ["D","Decurve"], ["L","Ltype gen"], ["R","Reverse"], ["U","Undo"], ["X","eXit"], ["A","Arcs"]],
 "PHOTOSKETCH":[["P","Paper"], ["S","Scale"], ["C","Colors"], ["R","Run"]],
 "PLAN":[["C","Current ucs"], ["U","Ucs"], ["W","World"]],
-"PLINE":[["A","Arc"], ["C","Close"], ["U","Undo"], ["L","Line"], ["CL","CLose"]],
+"PLINE":[["A","Arc"], ["C","Close"], ["H","Halfwidth"], ["U","Undo"], ["W","Width"], ["L","Line"], ["CL","CLose"]],
 "POINTCLOUD":[["S","Slice"], ["H","Height"], ["T","Thickness"], ["C","Color"], ["SI","Size"], ["V","Visible"], ["Z","Zoom"], ["D","Detach"]],
 "POINTCLOUDATTACH":[["F","File coordinates"]],
 "POLARANG":[["U","Undo"]],
