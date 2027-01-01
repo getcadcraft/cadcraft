@@ -127,7 +127,8 @@ export function lastLayerChange(doc) {
       for (const [name, s] of back) layers.set(name, { ...layers.get(name), ...s });
       if (moved && active) current = active.now;
     }
-    const differs = [...layers].some(([name, s]) => Object.keys(s).some((k) => !eq(doc.layers.get(name)[k], s[k])));
+    const cur = current ?? doc.current.layer;   // the current layer is never frozen: a step that could only do that has nothing to put back
+    const differs = [...layers].some(([name, s]) => Object.keys(s).some((k) => !eq(doc.layers.get(name)[k], s[k]) && !(k === 'frozen' && s[k] && name === cur)));
     if (differs || (current !== null && current !== doc.current.layer)) return { ops, layers, current };
   }
   return null;
