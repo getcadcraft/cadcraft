@@ -28,6 +28,7 @@ import { activeUcs, toWorld as ucsToWorld, toUcs, vecToWorld, vecToUcs } from '.
 import { aciHex } from '../doc.js';   // MW.411: grdraw / grvecs colours
 import { getDrawVar, setDrawVar } from '../drawvars.js';   // s-3261, s-3269
 import { SYSVARS } from '../sysvar-table.js';   // s-3285
+import { UndoOptions } from './undo-options.js';
 import { watchWindows } from '../script-window.js';   // s-3253
 import { bookOf } from '../book-color.js';   // FX.860
 
@@ -288,8 +289,20 @@ export class CadHost {
     const E = this.engine;
     if (E.reactHook?.delivering) throw new Error(t('lisp.react.nocommand'));   // MW.789
     if (!args.length) { if (this.nested) { E.escape(); await this.nested.promise; } return true; }
+    let asks = null;   // UNDO was named: 'option' = its answer comes next, 'more' = a second word may
+    const undo = async (n) => { for (const cmd = this.lookup('UNDO'); n > 0 && E.doc.canUndo; n--) { this.start(cmd); await this.settle(null); } };
     for (const a of args) {
       if (a === null || a === undefined) continue;
+      if (asks) {
+        const was = asks; asks = null;
+        if (was === 'more') { if (this.undoOptions.takeMore(a)) continue; } else {
+          const r = this.undoOptions.take(isI(a) ? vnum(a) : a);
+          if (!r) throw new Error(t('lisp.cmd.badinput', { value: describe(a) }));
+          await undo(r.undo || 0);
+          if (r.more) asks = 'more';
+          continue;
+        }
+      }
       if (!this.nested) {
         if (typeof a !== 'string') throw new Error(t('lisp.cmd.notname'));
         if (a === '') continue;
@@ -299,6 +312,7 @@ export class CadHost {
           this.print(t('lisp.cmd.unknown', { name: name.toUpperCase() }));
           throw new Error(cmd ? t('lisp.cmd.nolisp', { name: cmd.name }) : t('lisp.cmd.unknown', { name: name.toUpperCase() }));
         }
+        if (cmd.name === 'UNDO' && name.toUpperCase() !== 'U') { asks = 'option'; continue; }   // undo-options.js
         E.invoked = name.toUpperCase();   // as the routine wrote it: -HATCH asks on the command line (s-3259)
         this.start(cmd);
         await this.settle(null);
@@ -328,6 +342,7 @@ export class CadHost {
         throw new Error(t('lisp.cmd.badinput', { value: describe(a) }));
       }
     }
+    if (asks === 'option') await undo(1);   // (command "_.UNDO") alone
     if (strict && this.nested) { E.escape(); await this.nested?.promise; throw new Error(t('lisp.cmd.unfinished')); }
     return true;
   }
