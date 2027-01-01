@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * test-cadcraft-offset-poly.mjs — OFFSET of polylines past their corners (offset-poly.js): a shape too narrow for the distance, one that falls apart at
+ * its neck, a notch or a rounded corner the distance swallows, a corner between a line and an arc, an open polyline beside itself; and random outlines
+ * checked point by point against the distance to the original.
+ * Usage: node bin/test-cadcraft-offset-poly.mjs        (npm test; or node tests/bin/test-cadcraft-offset-poly.mjs from the clone)
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MIRROR = path.join(ROOT, 'public_html/assets/apps/cadcraft/dev');
+const APP = fs.existsSync(MIRROR) ? MIRROR : path.join(ROOT, '..', 'app');
+const load = (f) => import(pathToFileURL(path.join(APP, f)).href);
+(await load('i18n.js')).init({ strings: JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8')) });
+const { Doc } = await load('doc.js');
+const Cmd = await load('commands.js');
+const Ed = await load('edit-depth.js');
+const { polyPrims, primPoint, distToPrim, intersect, pointInPoly } = await load('geom.js');
+const copies = Ed.offsetAll || ((...a) => [Ed.offsetGap(...a)].filter(Boolean));
+
+let passed = 0, failed = 0;
+const same = (got, want, what) => { const g = JSON.stringify(got), w = JSON.stringify(want); if (g === w) passed++; else { failed++; console.log(`  FAIL ${what}\n       wanted: ${w}\n       got:    ${g}`); } };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** "0,0 10,0b1 10,6": vertices, b = the bulge of the segment that starts there. */
+const poly = (text, closed = true) => ({ type: 'poly', layer: '0', closed, pts: text.split(' ').map((q) => { const [a, b] = q.split('b'), [x, y] = a.split(',').map(Number); return { x, y, b: +(b || 0) }; }) });
+const num = (v) => String(+v.toFixed(3) + 0);
+/** Each polyline as its vertices, started at the lowest left one when it is closed. */
+function told(list) {
+  return list.map((o) => {
+    const v = o.pts.map((p) => num(p.x) + ',' + num(p.y) + (Math.abs(p.b || 0) > 1e-9 ? 'b' + num(p.b) : ''));
+    const k = o.closed ? o.pts.reduce((m, p, i) => (p.x + p.y < o.pts[m].x + o.pts[m].y - 1e-6 ? i : m), 0) : 0;
+    return (o.closed ? '' : 'open ') + [...v.slice(k), ...v.slice(0, k)].join(' ');
+  }).sort();
+}
+const made = (e, d, x, y, gap = 0) => told(copies(e, d, { x, y }, gap));
+
+const box = poly('0,0 10,0 10,6 0,6');
+same(made(box, 1, 5, 3), ['1,1 9,1 9,5 1,5'], 'inside a rectangle');
+same(made(box, 2, 15, 3), ['-2,-2 12,-2 12,8 -2,8'], 'outside it');
+same(made(box, 2, 15, 3, 2), ['0,-2 10,-2 12,0 12,6 10,8 0,8 -2,6 -2,0'], 'outside it, corners cut');
+same([made(box, 3, 5, 3), made(box, 4, 5, 3)], [[], []], 'half its width or more: nothing is that far inside');
+same(made(poly('0,0 10,0 10,2 2,2 2,10 0,10'), 1.5, 5, 1), [], 'an L narrower than twice the distance');
+const neck = poly('0,0 10,0 10,4 14,4 14,0 24,0 24,10 14,10 14,6 10,6 10,10 0,10');
+for (const gap of [0, 1, 2]) same(made(neck, 0.5, 5, 5, gap).length, 1, 'two squares with a neck, half a unit in: one outline, corners ' + gap);
+same(made(neck, 2, 5, 5), ['16,2 22,2 22,8 16,8', '2,2 8,2 8,8 2,8'], 'two units in: two squares');
+same(made(poly('0,0 20,0 20,10 11,10 11,5 9,5 9,10 0,10'), 2, 30, 5), ['-2,-2 22,-2 22,12 -2,12'], 'a notch the distance closes');
+same(made(poly('2,0 18,0b0.41421356 20,2 20,8b0.41421356 18,10 2,10b0.41421356 0,8 0,2b0.41421356'), 3, 10, 5), ['3,3 17,3 17,7 3,7'], 'rounded corners smaller than the distance become square');
+same(made(poly('2,0 18,0b0.41421356 20,2 20,8b0.41421356 18,10 2,10b0.41421356 0,8 0,2b0.41421356'), 1, 10, 5), ['2,1 18,1b0.414 19,2 19,8b0.414 18,9 2,9b0.414 1,8 1,2b0.414'], 'larger ones stay round');
+{
+  const e = poly('0,0 10,0b0.5 14,6 0,6');
+  for (const [side, d] of [[{ x: 5, y: 3 }, 1], [{ x: 5, y: 30 }, 1]]) {
+    const worst = Math.max(...copies(e, d, side, 0).flatMap((o) => polyPrims(o)).filter((p) => p.k === 'A').flatMap((p) => [0, 0.5, 1].map((t) => Math.abs(Math.min(...polyPrims(e).map((q) => distToPrim(q, primPoint(p, t)))) - d))));
+    same(worst < 1e-6, true, 'a corner between a line and an arc: the arc of the copy is the distance away, side ' + side.y);
+  }
+}
+same(made(poly('0,10 0,0 4,0 4,10', false), 1, 2, 5), ['open 1,10 1,1 3,1 3,10'], 'inside an open U');
+same(made(poly('0,10 0,0 4,0 4,10', false), 3, 2, 5), [], 'inside an open U that is too narrow');
+same(made(poly('0,10 0,0 4,0 4,10', false), 1, -5, 5), ['open -1,10 -1,-1 5,-1 5,10'], 'outside it');
+same(made(poly('0,0 20,0 20,10 5,10 5,-5 0,-5'), 1, 15, 5), ['-1,-6 -1,1 19,1 19,9 6,9 6,-6'], 'an outline that crosses itself gets the same copy as before');
+{
+  const both = Ed.offsetBoth(neck, 2); same([both.ok, both.entities.length], [true, 3], 'OFFSET Both: the outside and the two inside pieces');
+  same(Ed.offsetBoth(box, 4).ok, false, 'OFFSET Both: one side is not possible');
+}
+
+/** The command, typed. */
+async function typed(e, answers) {
+  const doc = new Doc(), said = []; doc.change('X', () => doc.add(e));
+  const host = { cursor: { x: 0, y: 0 }, selection: new Set(), print: (s) => said.push(String(s)), prompt() {}, preview() {}, onCommand() {}, setSelection(s) { this.selection = new Set(s); }, pickAt: () => doc.all()[0].id, settings: {} };
+  const eng = new Cmd.Engine(doc, host); eng.run('OFFSET'); await wait(3);
+  for (const a of answers) { eng.text(a, { script: true }); await wait(3); }
+  if (eng.running) eng.escape();
+  return { doc, said };
+}
+{
+  let h = await typed(neck, ['2', '5,0', '5,5', '']); same(h.doc.all().length, 3, 'the command adds both squares'); h.doc.undo(); same(h.doc.all().length, 1, 'one undo step takes them back');
+  h = await typed(box, ['4', '5,0', '5,3', '']); same([h.doc.all().length, h.said.some((s) => /far/i.test(s))], [1, true], 'too far: nothing is drawn and the line says so');
+}
+
+// random outlines: every point of the plane is inside the copy exactly when it should be
+let seed = 7;
+const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const flat = (e) => polyPrims(e).flatMap((p) => { const n = p.k === 'L' ? 1 : 24; return Array.from({ length: n }, (_, i) => primPoint(p, p.rev ? 1 - i / n : i / n)); });
+const crosses = (e) => { const ps = polyPrims(e), n = ps.length; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const ends = j === i + 1 ? [e.pts[j]] : i === 0 && j === n - 1 ? [e.pts[0]] : []; if (intersect(ps[i], ps[j]).some((x) => !ends.some((q) => Math.hypot(q.x - x.x, q.y - x.y) < 1e-3))) return true; } return false; };
+{
+  let wrong = 0, tried = 0, several = 0, none = 0;
+  while (tried < 600) {
+    const n = 4 + Math.floor(rnd() * 9), e = { type: 'poly', closed: true, pts: Array.from({ length: n }, () => rnd() * Math.PI * 2).sort((a, b) => a - b).map((a) => { const r = 4 + rnd() * 16; return { x: r * Math.cos(a), y: r * Math.sin(a), b: tried % 2 && rnd() < 0.35 ? (rnd() - 0.5) * 1.4 : 0 }; }) };
+    if (crosses(e)) continue;
+    tried++;
+    const ps = polyPrims(e), f = flat(e), d = 0.2 + rnd() * 6, far = (q) => Math.min(...ps.map((p) => distToPrim(p, q))), out = rnd() < 0.5;
+    let side = { x: 1000, y: 1000 };
+    if (!out) { let best = 0; for (let i = 0; i < 200; i++) { const q = { x: rnd() * 40 - 20, y: rnd() * 40 - 20 }; if (pointInPoly(q, f) && far(q) > best) { best = far(q); side = q; } } if (!best) continue; }
+    const r = copies(e, d, side, 1), loops = r.map(flat), lines = r.flatMap((o) => polyPrims(o));
+    several += r.length > 1; none += !r.length;
+    let ok = r.every((o) => o.closed);
+    for (let i = 0; i < 150 && ok; i++) {
+      const q = { x: rnd() * 56 - 28, y: rnd() * 56 - 28 }, m = far(q);
+      if (Math.abs(m - d) < 0.08 || lines.some((p) => distToPrim(p, q) < 0.08)) continue;
+      ok = (loops.filter((l) => pointInPoly(q, l)).length % 2 === 1) === (out ? pointInPoly(q, f) || m < d : pointInPoly(q, f) && m > d);
+    }
+    if (!ok) wrong++;
+  }
+  same([wrong, several > 0, none > 0], [0, true, true], '600 random outlines, lines and arcs, inside and outside');
+}
+{   // a long outline answers fast enough to follow the pointer
+  const pts = Array.from({ length: 1500 }, (_, i) => { const a = i / 1500 * Math.PI * 2, r = 100 + 5 * Math.sin(a * 23); return { x: r * Math.cos(a), y: r * Math.sin(a), b: 0 }; }), e = { type: 'poly', closed: true, pts };
+  copies(e, 12, { x: 0, y: 0 }, 0); const t0 = performance.now(); for (let i = 0; i < 20; i++) copies(e, 12, { x: i, y: 0 }, 0);
+  same(performance.now() - t0 < 1000, true, 'the same outline again is remembered');
+}
+
+console.log(`${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

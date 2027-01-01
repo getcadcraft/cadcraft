@@ -13,6 +13,7 @@
  *   quickMeasure(entities, cur, { blocks, ang, reach }) → { hits: { right, up, left, down }, spanX, spanY, angles: [{ at, a }] }
  *   quickGhosts(m, cur, { fmt, h, ang })    → preview objects (rays and their lengths as text) for c.preview
  */
+import { offsetPolys } from './offset-poly.js';
 import { TAU, dist, prims, primPoint, primParam, distToPrim, intersect, offsetEntity, trimSplit, pieceEntity, trimResult, pathOf, pointInPoly, polyPrims, UNBOUNDED, primLength, bulgeArc } from './geom.js';
 
 export const EXTRIM_EDGES = new Set(['line', 'arc', 'circle', 'poly', 'ellipse', 'spline', 'xline', 'ray']);
@@ -119,6 +120,13 @@ export function offsetGap(e, d, side, gapType = 0) {
   return { ...R, pts };
 }
 
+/** What OFFSET makes: the copy of a line, arc or circle, and of a polyline every parallel polyline on that side (offset-poly.js). Empty = it cannot be that far. */
+export function offsetAll(e, d, side, gapType = 0) {
+  if (e.type === 'poly') return offsetPolys(e, d, side, gapType, (q) => offsetGap(e, d, q, gapType));
+  const o = offsetGap(e, d, side, gapType);
+  return o ? [o] : [];
+}
+
 // ---------------------------------------------------------------------------
 // OFFSET › Both (MW.31)
 
@@ -146,7 +154,7 @@ function tangentAt(p, q, b, atEnd) {
  * OFFSET with Both: the copies on each side of e, d away. cap 'none' gives the two copies; 'flat' / 'round' on an OPEN line, arc or
  * polyline give one closed polyline (side one forward, an end, side two back, the other end; a round end is a half circle,
  * bulge ±1, bulging away from the object). A closed polyline or a circle gives its inside and outside copy, no caps (capsIgnored).
- * It calls offsetGap twice, so the gap types and the refusals are OFFSET's own: one side that cannot be made → ok false, nothing.
+ * It calls offsetAll twice, so the gap types and the refusals are OFFSET's own: one side that cannot be made → ok false, nothing.
  */
 export function offsetBoth(e, d, gapType = 0, cap = 'none') {
   const ps = prims(e);
@@ -155,10 +163,11 @@ export function offsetBoth(e, d, gapType = 0, cap = 'none') {
   const n = p.k === 'L' ? { x: -(p.y2 - p.y1), y: p.x2 - p.x1 } : { x: m.x - p.cx, y: m.y - p.cy };
   const nl = Math.hypot(n.x, n.y) || 1, h = 1e-4 * Math.max(1, d);
   const sa = { x: m.x + n.x / nl * h, y: m.y + n.y / nl * h }, sb = { x: m.x - n.x / nl * h, y: m.y - n.y / nl * h };
-  const A = offsetGap(e, d, sa, gapType), B = offsetGap(e, d, sb, gapType);
+  const As = offsetAll(e, d, sa, gapType), Bs = offsetAll(e, d, sb, gapType), [A] = As, [B] = Bs;
   if (!A || !B) return { ok: false, entities: [], why: 'far' };
   const closedObj = e.type === 'circle' || (e.type === 'poly' && e.closed);
-  if (cap === 'none' || closedObj) return { ok: true, entities: [A, B], capsIgnored: closedObj && cap !== 'none' };
+  if (cap === 'none' || closedObj) return { ok: true, entities: [...As, ...Bs], capsIgnored: closedObj && cap !== 'none' };
+  if (As.length > 1 || Bs.length > 1) return { ok: false, entities: [], why: 'far' };   // no one outline to close with caps
   const a = asPoints(A), b = asPoints(B), na = a.length, nb = b.length;
   // end tangents of the object itself, from the first copy's own segments (same directions as the object's)
   const tEnd = tangentAt(a[na - 2], a[na - 1], a[na - 2].b, true), tStart = tangentAt(a[0], a[1], a[0].b, false);

@@ -107,7 +107,7 @@ import { splitConstruction, openConstruction } from './bconstruct.js';   // ORS2
 import { attOutText, attInPlan, attInApply, ATTIN_MAX_BYTES } from './attio.js';   // MW.1108
 import { placementOf, editedRef, syncBlock, attdefsDiffer, applyAttdefs, hasAttributes, refsOf } from './attedit.js';   // 0.6 DF.5
 import { collectPoints, formatPoints, blockTags, UNIT_FACTOR, POINT_FORMATS } from './ptexport.js';   // 0.6 DF.7
-import { offsetGap, offsetBoth, copyArrayOffsets, copyMeasureOffsets, copyDivideOffsets, COPY_ARRAY_MAX } from './edit-depth.js';   // ORS.30: OFFSETGAPTYPE, COPY's Array option
+import { offsetAll, offsetBoth, copyArrayOffsets, copyMeasureOffsets, copyDivideOffsets, COPY_ARRAY_MAX } from './edit-depth.js';   // ORS.30: OFFSETGAPTYPE, COPY's Array option
 import { dragPreview } from './gcons.js';   // MW.530
 import { isoState } from './isodraft.js';   // ORS.10: ELLIPSE offers Isocircle while isometric drafting is on
 import { readCommas, leadingNumber } from './decimalcomma.js';
@@ -2865,15 +2865,14 @@ def('OFFSET', ['O'], async (c) => {
     }
     c.host.setSelection(new Set([e.id]));
     const distFor = (p) => (through ? Math.min(...prims(e).map((q) => dist(p, primPoint(q, closestT(q, p))))) : d);
-    c.preview((cur) => { const o = offsetGap(e, distFor(cur), cur, c.engine.offsetGapType | 0); return o ? [o] : []; });   // ORS.30: the corner gap setting (OFFSETGAPTYPE)
+    c.preview((cur) => { return offsetAll(e, distFor(cur), cur, c.engine.offsetGapType | 0); });   // ORS.30: the corner gap setting (OFFSETGAPTYPE)
     const side = await c.point(through ? t('cmd.offset.specify_through_point') : t('cmd.offset.specify_point_side_offset'), { none: true });
     c.preview(null);
     c.host.setSelection(new Set());
     if (!side) return;
-    const o = offsetGap(e, distFor(side), side, c.engine.offsetGapType | 0);   // ORS.30
-    if (!o) { c.print(t('cmd.offset.cannot_offset_far')); continue; }
-    delete o.id;
-    c.doc.change('OFFSET', () => c.doc.add(o));
+    const made = offsetAll(e, distFor(side), side, c.engine.offsetGapType | 0);   // ORS.30
+    if (!made.length) { c.print(t('cmd.offset.cannot_offset_far')); continue; }
+    c.doc.change('OFFSET', () => { for (const o of made) { delete o.id; c.doc.add(o); } });
   }
 }, { helpKey: 'cmd.offset.parallel_copies_distance' });
 
