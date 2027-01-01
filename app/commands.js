@@ -4271,8 +4271,7 @@ export function closeBlockEdit(doc, save) {
     if (attdefsDiffer(be.attdefs0 || [], attdefs)) doc.change('BEDIT', () => { be.synced = syncBlock(doc, be.name); });
     doc.squash(be.mark, 'BEDIT');
   } else {
-    while (doc.undoStack.length > be.mark) doc.undo();
-    doc.redoStack.length = 0;
+    doc.undoTo(be.mark, true);
   }
   return be;
 }
@@ -4529,8 +4528,7 @@ export function closeRefEdit(doc, save) {
     });
     doc.squash(re.mark, 'REFEDIT');
   } else {
-    while (doc.undoStack.length > re.mark) doc.undo();
-    doc.redoStack.length = 0;
+    doc.undoTo(re.mark, true);
   }
   return re;
 }

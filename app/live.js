@@ -102,7 +102,10 @@ export function createLive(doc, opts = {}) {
     }
     const flip = (x) => (reverse ? { before: x.after, after: x.before, map: x.map } : x);
     const head = [], mid = [], tail = [];
-    if (opts.group) head.push({ o: 'g', g: String(opts.group(step)) });
+    if (opts.group) {
+      if (!named.has(step)) named.set(step, opts.group(step) + (part ? '.' + part : ''));
+      head.push({ o: 'g', g: named.get(step) });
+    }
     const areas = areaGuards(ents);
     if (areas.length) head.push({ o: 'area', k: areas });
 
@@ -459,11 +462,17 @@ export function createLive(doc, opts = {}) {
 
   // ---- undo while live: per person, a whole command at a time ------------------------------------------------------
   const groupOf = (entry) => { const g = entry && entry.ops && entry.ops[0]; return g && g.o === 'g' ? g.g : null; };
+  const named = new WeakMap();           // a step → its group: the edit and its undo have the same one
+  const sentIn = new WeakMap();          // a step's op → { g: the group it went out in }, one record a step (squash() keeps the ops)
+  const forgotten = new Set();           // groups undoTo() took back for good: Undo passes over them
+  let part = 0;                          // what a command does after such an undoTo() is a group of its own
+  // An assistant's own undo while it works (LV.18: its own client, live-client.js undoClient), else the person's.
+  const undoer = () => (typeof client.undoClient === 'function' ? client.undoClient() : client);
   function liveUndo(kind) {
     if (!client) return null;
-    // An assistant's own undo while it works (LV.18: its own client, live-client.js undoClient), else the person's.
-    const cl = typeof client.undoClient === 'function' ? client.undoClient() : client;
+    const cl = undoer();
     const stack = kind === 'undo' ? cl.undoStack : cl.redoStack;
+    while (stack.length && forgotten.has(groupOf(stack[stack.length - 1]))) stack.pop();
     const top = stack[stack.length - 1];
     if (!top) return null;
     const g = groupOf(top);
@@ -472,6 +481,61 @@ export function createLive(doc, opts = {}) {
     let ok = false;
     for (let i = 0; i < n; i++) ok = (kind === 'undo' ? cl.undo() : cl.redo()) || ok;
     return ok ? top.label : null;
+  }
+  /** What an undo record (Doc.apply) is about, as it is now. */
+  function nowOf(op) {
+    const d = live.doc;
+    if (op.map) return findEnt(op.id)?.e || null;
+    if (op.block !== undefined) return d.blocks.get(op.block) || null;
+    if (op.layerState) return d.layerState();
+    if (op.layouts) return d.layouts;
+    if (op.meta) return Object.fromEntries(Object.keys(op.after).map((k) => [k, d.meta[k]]));
+    if (op.style) return d[op.style].get(op.name) || null;
+    if (op.views) return d.views;
+    if (op.parametric) return { constraints: d.constraints, params: d.params };
+    if (op.m3d) return d.model3d.snapshot();
+    return op.units ? d.meta.units : null;
+  }
+  /** Put back what these records of this window did, as one edit. What someone else changed since stays as they left it. `groups`: Undo passes over these, and this edit. */
+  function takeBack(ops, label, kept, groups, tries = 3) {
+    const d = live.doc, steps = [], restore = [];
+    for (const op of ops) { const w = sentIn.get(op), s = steps[steps.length - 1]; if (s && w && s.w === w) s.ops.push(op); else steps.push({ w, ops: [op] }); }   // as they went out
+    const about = new Map(ops.map((op) => [JSON.stringify([op.id, op.block, op.style, op.name, op.layerState, op.layouts, op.views, op.parametric, op.m3d, op.units, op.meta && Object.keys(op.after)]), op]));
+    const net = { ops: [...about.values()].map((op) => ({ ...op, before: nowOf(op) })) };
+    const key = (op) => [op.o, op.id, op.name, op.lid, op.k, op.t, op.f].join('\0');
+    const drops = (op) => !op.v && (op.o === 'lay' || op.o === 'blk'), theirs = (id) => id >= ID_BLOCK && Math.floor(id / ID_BLOCK) !== client.c;
+    // The last step first, each thing only while it is as that step left it: what was taken back with Undo, refused, or changed by someone else is not.
+    for (const step of steps.reverse()) {
+      const left = new Map(stepOps(step).map((op) => [key(op), op])), back = stepOps(step, true);
+      for (const op of [...back.filter((op) => !drops(op)), ...back.filter(drops).reverse()]) {
+        const now = invertOp(op), was = left.get(key(op));
+        if (op.o === 'add' || op.o === 'del') { if (!findEnt(op.id) !== (op.o === 'add')) continue; }
+        else if (op.o === 'lo') { const l = layoutBy(op.lid); if (op.v ? l : !l || [...l.entities.keys()].some(theirs)) continue; }   // a new sheet others drew on stays
+        else if (!now || (was && !(same(now.v, was.v) && same(now.e, was.e) && !now.x === !was.x))) continue;
+        else if (drops(op) && validate([op])) continue;   // a new layer or block that is in use by now stays
+        restore.unshift(now); applyOp(op);
+      }
+    }
+    for (const r of net.ops) { r.after = nowOf(r); if (r.map) r.map = findEnt(r.id)?.map || r.map; }
+    const edit = stepOps(net);           // the difference that made, as one edit; then from the start again, applied as everyone else will apply it
+    for (const op of restore) applyOp(op);
+    const now = groupOf({ ops: edit }), inverse = live.invert(edit);
+    live.apply(edit, 'undo');            // with nothing left to put back too: the version then moves by more than one, as no step does (dwg-journal.js)
+    if (groups) {
+      if (now && !kept.has(now)) groups.add(now);
+      for (const g of groups) forgotten.add(g);
+      if (!now || !kept.has(now)) part++;
+    }
+    if (!edit.length) return;
+    const cl = undoer(), n = client.localChange({ label: 'Undo ' + label, ops: edit, inverse });   // i18n-ignore (labels travel; the app words them)
+    const off = [cl.on('refused', (r) => {
+      if (r.n !== n) return;
+      done();
+      // Someone was quicker, or it built on an edit of ours that had no answer yet: once more, from how things are after this answer.
+      if (tries > 1 && !['held', 'locked', 'role'].includes(r.reason)) Promise.resolve().then(() => { if (client) { part++; takeBack(ops, label, kept, groups, tries - 1); } });
+      else for (const g of groups || []) forgotten.delete(g);   // it is all still in the drawing: Undo can take it back
+    }), client.on('applied', () => { if (!client.pending?.some((p) => p.n === n)) done(); })];
+    const done = () => { for (const f of off) f(); };
   }
   const internal = (d) => {
     const en = engine();
@@ -482,6 +546,7 @@ export function createLive(doc, opts = {}) {
     step(step) {
       if (!client) return;
       const ops = stepOps(step);
+      { const out = { g: groupOf({ ops }) }; for (const op of step.ops) sentIn.set(op, out); }
       if (!ops.length) return;          // only the block editor's own space, or nothing that travels
       step.live = true;
       step.label = engine()?.stepName || step.label;   // the command that makes it, which names its steps only when it ends (commands.js run)
@@ -500,6 +565,17 @@ export function createLive(doc, opts = {}) {
       if (!client || !step.live) return;
       const ops = stepOps(step, kind === 'undo'), inverse = stepOps(step, kind !== 'undo');
       if (ops.length) client.localChange({ label: engine()?.stepName || (kind === 'undo' ? 'Undo ' : 'Redo ') + (step.label || ''), ops, inverse });   // i18n-ignore (labels travel; the app words them)
+    },
+    /** doc.undoTo(): what this window did since the mark, put back as one edit (takeBack). */
+    undoTo(mark, forget) {
+      const d = live.doc, steps = d.undoStack.splice(Math.max(0, mark)), ops = steps.flatMap((s) => s.ops);
+      // what never goes out: the block editor's own space, the draw order, kept solids, the dimension settings, the current layer
+      d.rollback(ops.filter((op) => op.order || op.solids || op.dimCurrent || (op.map && op.map === d.blockEdit?.map)));
+      const kept = new Set(d.undoStack.map((s) => sentIn.get(s.ops[s.ops.length - 1])?.g));   // a command that began before the mark: one Undo takes back all of it, this edit too
+      takeBack(ops, steps[0].label || '', kept, forget ? new Set(ops.map((op) => sentIn.get(op)?.g).filter((g) => g && !kept.has(g))) : null);
+      const cur = ops.find((op) => op.layerState)?.before.current;
+      if (cur && d.layers.has(cur)) { d.current.layer = cur; d.layersMoved = true; }
+      d.afterHistory();
     },
     moved(d) { live.doc = d; },
     replaced() { live.onReplaced?.(); },
@@ -604,7 +680,9 @@ export function createLive(doc, opts = {}) {
         default: break;
       }
     }
-    return out;
+    // a layer, block or sheet that comes back in the same edit as what is on it: reading it first would be refused, for it is still deleted then
+    const made = new Set(out.filter((t) => t.m === 'c').map((t) => t.k));
+    return out.filter((t) => t.m !== 'r' || !made.has(t.k));
   }
 
   return live;
