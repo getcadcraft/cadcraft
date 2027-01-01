@@ -29,6 +29,7 @@ import { detachXref, bindXref, xrefs, isXrefRoot } from './xref.js';
 import { blockNameFromFile } from './blockcopy.js';
 import { loadAsking, nestedLines, keptPath, setKind, xrefTree, flatTree } from './xref-nested.js';   // MW.242
 import { layerForNew } from './kind-layers.js';   // MW.71
+import { withLayers, blockWithLayers, settingsWithLayers } from './layernames.js';
 import { installFlatView } from './flatview.js';
 import { clipPoly, clipEntities } from './xclip.js';
 import { installLayerWalk } from './laywalk.js';
@@ -94,7 +95,11 @@ export function mergeLayers(doc, from, to) {
   for (const n of src) if (n === '0') return { error: t('cmd.laymrg.zero') };
   let moved = 0;
   doc.change('LAYMRG', () => {
-    forEachObject(doc, (e, put) => { if (src.has(e.layer)) { put({ ...e, layer: to }); moved++; } });
+    const names = new Map([...src].map((n) => [n, to]));
+    forEachObject(doc, (e, put) => { const next = withLayers(e, names); if (next !== e) put(next); if (src.has(e.layer)) moved++; });
+    for (const b of [...doc.blocks.values()]) { const next = blockWithLayers(b, names); if (next !== b) doc.defineBlock(next); }   // the attribute definitions
+    const settings = settingsWithLayers(doc.meta, names);
+    if (settings) doc.setMeta(settings);
     const s = doc.layerState();
     s.list = s.list.filter((l) => !src.has(l.name));
     if (src.has(s.current)) s.current = to;

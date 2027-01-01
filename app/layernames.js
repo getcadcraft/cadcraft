@@ -1,61 +1,40 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * layernames.js: the names a new or copied layer gets, and the copy itself (0.15 VX.3, owner 2026-12-15). DOM-free: the Layers list, the Layer
- * manager, the LAYDUP command and add-ons (api.layers.nextName / duplicate, addons/api-layers.js) all call these, so there is one rule.
+ * layernames.js — everywhere a drawing names a layer beside the layer table itself, for a layer that is renamed (doc.js setLayer), merged
+ * (layertools.js) or translated (laytrans.js). `names` is a Map: the old name → the new one. DOM-free; nothing here changes its input.
  *
- *   nextLayerName(names, fmt?)         "Layer N" with N = how many layers there are + 1, raised until no layer has that name (case ignored)
- *   copyLayerName(name, names, word?)  "<name> copy", then "<name> copy (2)", "(3)" ...; a copy of a copy is a copy of the original (no "copy copy")
- *   newLayerName(doc)                  nextLayerName for a drawing, with the words from the language file
- *   duplicateLayer(doc, name, opts)    → { name } | { error }: the layer's settings and (opts.objects, default true) its objects, one undo step
+ *   withLayers(entity, names)        the object's own layer, and the layer of each attribute placed on its own (attloc)
+ *   blockWithLayers(block, names)    the objects and the attribute definitions of a block
+ *   settingsWithLayers(meta, names)  the layer for each kind of new object (kindLayers) and the saved layer states → a patch for doc.setMeta
+ * Each gives back what it got (settingsWithLayers: null) when none of the names is in it.
  */
-import { t } from './i18n.js';
-import { findLayer, layerIndex } from './layermove.js';
-
-const lower = (names) => new Set([...names].map((n) => String(n).toLowerCase()));
-
-/** names: the layer names in the drawing. fmt(n) → the name for number n (default "Layer n"). */
-export function nextLayerName(names, fmt = (n) => 'Layer ' + n) {
-  const list = [...names], have = lower(list);
-  for (let n = list.length + 1; ; n++) { const s = fmt(n); if (!have.has(s.toLowerCase())) return s; }
+export function withLayers(e, names) {
+  const layer = names.get(e.layer);
+  let attloc = null;
+  for (const [tag, a] of Object.entries(e.attloc || {})) if (a && names.has(a.layer)) (attloc ||= { ...e.attloc })[tag] = { ...a, layer: names.get(a.layer) };
+  return layer === undefined && !attloc ? e : { ...e, ...(layer !== undefined ? { layer } : {}), ...(attloc ? { attloc } : {}) };
 }
 
-const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** The word is "copy" in English; the language file may give another. */
-export function copyLayerName(name, names, word = 'copy') {
-  const have = lower(names);
-  const base = String(name).replace(new RegExp('\\s+' + esc(word) + '(?:\\s+\\(\\d+\\))?$', 'i'), '') || String(name);
-  const first = base + ' ' + word;
-  if (!have.has(first.toLowerCase())) return first;
-  for (let n = 2; ; n++) { const s = first + ' (' + n + ')'; if (!have.has(s.toLowerCase())) return s; }
+export function blockWithLayers(b, names) {
+  const entities = b.entities.map((e) => withLayers(e, names)), attdefs = (b.attdefs || []).map((d) => withLayers(d, names));
+  const same = entities.every((e, i) => e === b.entities[i]) && attdefs.every((d, i) => d === b.attdefs[i]);
+  return same ? b : { ...b, entities, ...(b.attdefs ? { attdefs } : {}) };
 }
 
-export const newLayerName = (doc) => nextLayerName(doc.layers.keys(), (n) => t('layer.new.name', { n }));
-
-const STATES = ['on', 'frozen', 'locked'];
-
-/**
- * Copy a layer: its color, linetype, lineweight, blend, plot and the rest of its settings, and with opts.objects (default true) a copy of every
- * object on it in every space, in place. One undo step. The copy is made before its on / frozen / locked states are set, so those never stop it.
- */
-export function duplicateLayer(doc, name, { objects = true } = {}) {
-  const from = findLayer(doc, name);
-  if (!from) return { error: t('cmd.layer.none', { layer: String(name).slice(0, 60) }) };
-  const src = doc.layers.get(from);
-  const to = copyLayerName(from, doc.layers.keys(), t('layer.copy.word'));
-  const props = { ...src }; delete props.name;
-  const states = {}; for (const k of STATES) if (k in props) { states[k] = props[k]; delete props[k]; }
-  let copied = 0;
-  doc.change(t('layer.dup.undo', { name: from }), () => {
-    doc.setLayer(to, { ...props, on: true, frozen: false, locked: false });
-    if (objects) {
-      const spaces = [doc.model, ...doc.layouts.map((l) => l.entities)];
-      for (const map of spaces) {
-        const ids = layerIndex(doc, map).byLayer.get(from) || [];
-        for (const id of ids) { const e = map.get(id); if (!e) continue; const c = { ...e, layer: to }; delete c.id; if (doc.add(c, map)) copied++; }   // a locked or frozen layer's objects are copied too: it is a copy of the layer, not an edit of it
+export function settingsWithLayers(meta, names) {
+  const out = {}, kinds = Object.entries(meta?.kindLayers || {});
+  if (kinds.some(([, k]) => names.has(k?.layer))) out.kindLayers = Object.fromEntries(kinds.map(([kind, k]) => [kind, names.has(k?.layer) ? { ...k, layer: names.get(k.layer) } : k]));
+  const states = Array.isArray(meta?.layerStates) ? meta.layerStates : [];
+  if (states.some((s) => names.has(s.current) || s.layers?.some((l) => names.has(l.name)))) {
+    out.layerStates = states.map((s) => {
+      const have = new Set((s.layers || []).filter((l) => !names.has(l.name)).map((l) => l.name)), layers = [];   // a state that has the target already keeps what it says of it
+      for (const l of s.layers || []) {
+        const name = names.get(l.name) ?? l.name;
+        if (names.has(l.name) && have.has(name)) continue;
+        have.add(name); layers.push(name === l.name ? l : { ...l, name });
       }
-    }
-    if (Object.keys(states).length) doc.setLayer(to, states);
-  });
-  return { name: to, copied };
+      return { ...s, current: names.get(s.current) ?? s.current, layers };
+    });
+  }
+  return Object.keys(out).length ? out : null;
 }
