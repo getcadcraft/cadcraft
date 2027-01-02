@@ -87,6 +87,7 @@ import { installLayerTools } from './layertools.js';
 import { installLayerMove } from './layermove-cmds.js';   // 0.15 VX.2: LAYMCH, COPYTOLAYER
 import { installProps } from './propcmds.js';
 import { installWorkspaceCommands } from './workspace-cmd.js';
+import { inRoutine, nextAnswers, isPoint, edgesFirst, oldArray } from './routine-answers.js';
 import { purgeLine } from './purge-line.js';   // -PURGE with its answers from a routine or a script
 import { installLisp } from './lisp/install.js';
 import { isXrefRoot } from './xref.js';
@@ -2090,7 +2091,14 @@ async function moveLike(c, copy) {
   const ids = await c.select();
   if (!ids.size) return;
   const src = [...ids].map((id) => c.doc.get(id)).filter(Boolean);
-  const b = await c.point(t('cmd.stretch.base'), { options: [opt('D', 'Displacement')] });
+  // mOde and Multiple: what routines and scripts write; COPY goes on making copies, unless mOde says Single
+  const modes = copy && c.engine.ahead ? [{ key: 'M', label: 'Multiple', hidden: true }, { key: 'O', label: 'mOde', hidden: true }] : [];
+  let b, once = false;
+  for (;;) {
+    b = await c.point(t('cmd.stretch.base'), { options: [opt('D', 'Displacement'), ...modes] });
+    if (b.option === 'O') once = kw(await c.keyword(t('cmd.copy.mode'), { options: [{ key: 'S', label: 'Single' }, { key: 'M', label: 'Multiple' }], default: 'M' }), 'M') === 'S';   // not opt(): the Option letters list keeps M for Measure
+    else if (b.option !== 'M') break;
+  }
   let base = b;
   if (b.option === 'D') {
     const d = await c.point(t('cmd.stretch.disp'));
@@ -2115,10 +2123,11 @@ async function moveLike(c, copy) {
         break;
       }
       c.doc.change('COPY', () => { for (const o of copyArrayOffsets(base, q, n, fit)) apply(c, src, mTranslate(o.dx, o.dy), true); });
+      if (once) return;
       continue;
     }
     apply(c, src, mTranslate(p.x - base.x, p.y - base.y), copy);
-    if (!copy) return;
+    if (!copy || once) return;
   }
 }
 /** COPY › Measure (a typed spacing) and Divide (a number of equal parts), both toward an end point (0.13 MW.179). */
@@ -2651,8 +2660,8 @@ function arrayCopies(src, a, limit = 20000) {
 }
 
 /** s-3259: -ARRAY, AutoCAD's prompts in AutoCAD's order, so a script's answers land: R rows columns row-spacing column-spacing; P center items angle rotate. */
-async function arrayLine(c) {
-  const ids = await c.select();
+async function arrayLine(c, engine, chosen = null) {
+  const ids = chosen || await c.select();
   if (!ids.size) return;
   const src = [...ids].map((id) => c.doc.get(id)).filter((e) => e && e.type !== 'viewport');
   const k = await c.keyword(t('cmd.array.type'), { options: [opt('R', t('opt.rectangular')), opt('P', t('opt.polar'))], default: 'R' });
@@ -2682,6 +2691,7 @@ async function arrayLine(c) {
 async function arrayCmd(c, kind) {
   const ids = await c.select();
   if (!ids.size) return;
+  if (!kind && inRoutine(c, 'ARRAY') && oldArray(nextAnswers(c))) return lookup('-ARRAY').fn(c, c.engine, ids);   // a LISP routine in the older order (by name: the Option letters list keeps the two commands apart)
   const src = [...ids].map((id) => c.doc.get(id)).filter((e) => e && e.type !== 'viewport');
   if (!kind) {
     // 0.10.1 FIX-0101-ARRAY-P: only two types are offered here (no PAth), so a lone P is POlar too; hidden, the prompt stays "POlar"
@@ -2733,7 +2743,7 @@ async function arrayCmd(c, kind) {
 }
 def('ARRAY', ['AR'], (c) => arrayCmd(c, null), { helpKey: 'cmd.array.help' });
 def('ARRAYRECT', [], (c) => arrayCmd(c, 'rect'), { helpKey: 'cmd.arrayrect.help' });
-def('-ARRAY', [], (c) => arrayLine(c), { helpKey: 'cmd.dasharray.help' });
+def('-ARRAY', [], arrayLine, { helpKey: 'cmd.dasharray.help' });
 def('ARRAYPOLAR', [], (c) => arrayCmd(c, 'polar'), { helpKey: 'cmd.arraypolar.help' });
 
 // ---- BREAK and LENGTHEN ----
@@ -2753,9 +2763,11 @@ async function breakCmd(c, atPoint) {
     if (!['line', 'arc', 'circle', 'poly', 'xline', 'ray'].includes(e.type)) { c.print(t('cmd.break.type')); continue; }
     c.host.setSelection(new Set([e.id]));
     let p1 = onEntity(e, pick.point), p2;
+    // a routine that names the object without a point, then gives two: the first and the second break point
+    const both = !atPoint && pick.named && nextAnswers(c).slice(0, 2).filter(isPoint).length === 2;
     if (atPoint) { const p = await c.point(t('cmd.break.at')); p1 = onEntity(e, p); p2 = p1; }
     else {
-      const q = await c.point(t('cmd.break.second'), { options: [opt('F', t('opt.firstpoint'))] });
+      const q = both ? { option: 'F' } : await c.point(t('cmd.break.second'), { options: [opt('F', t('opt.firstpoint'))] });
       if (q.option === 'F') { p1 = onEntity(e, await c.point(t('cmd.break.first'))); p2 = onEntity(e, await c.point(t('cmd.break.second'))); }
       else p2 = onEntity(e, q);
     }
@@ -3233,7 +3245,10 @@ function trimGhosts(c, s, edges, cur, extend, memo, path = c.engine.dragPath) {
 }
 
 async function trimOrExtend(c, isTrim) {
-  const s = trimState(c);
+  let s = trimState(c);
+  const began = c.doc.undoStack.length;
+  // a LISP routine that gives the edges first gets Standard mode; the person's own setting stays
+  if (inRoutine(c, isTrim ? 'TRIM' : 'EXTEND') && edgesFirst(nextAnswers(c))) s = { trimMode: 'standard', edgeMode: s.edgeMode };
   let edges = null;   // Standard mode: the chosen cutting edges / boundaries (null = every object)
   let memo = {};      // what the preview found, for the next pointer move (stillSo); the trim itself always looks again
   const chooseEdges = async () => {
@@ -3276,7 +3291,7 @@ async function trimOrExtend(c, isTrim) {
     if (!r) return;
     if (r.option) {
       switch (r.option) {
-        case 'U': undoInside(c); break;
+        case 'U': undoInside(c, began); break;
         case 'T': case 'B': s.trimMode = 'standard'; c.preview(null); await chooseEdges(); break;
         case 'O': {
           c.preview(null);
@@ -3291,6 +3306,7 @@ async function trimOrExtend(c, isTrim) {
           const k = await c.keyword(t('cmd.trim.edge.ask'), { options: [opt('E', t('opt.extend')), opt('N', t('opt.noextend'))], default: s.edgeMode === 1 ? 'E' : 'N' });
           const v = typeof k === 'string' ? k.toUpperCase() : k?.option;
           if (v === 'E') s.edgeMode = 1; else if (v === 'N') s.edgeMode = 0;
+          c.engine.edgeMode = s.edgeMode;
           settingsLine();
           break;
         }
@@ -3357,8 +3373,8 @@ function pieceRange(orig, piece) {
   return { t0: paramOn(orig, ends[0]), t1: paramOn(orig, ends[1]) };
 }
 
-function undoInside(c) {
-  if (c.doc.undoStack.length > (c.engine.cmdMark ?? 0)) { c.doc.undo(); c.doc.redoStack.length = 0; } else c.print(t('cmd.extend.nothing_undo_command'));
+function undoInside(c, from = 0) {   // from: the steps there were when the command began (a routine's own go before it)
+  if (c.doc.undoStack.length > Math.max(from, c.engine.cmdMark ?? 0)) { c.doc.undo(); c.doc.redoStack.length = 0; } else c.print(t('cmd.extend.nothing_undo_command'));
 }
 
 // ---- corners: FILLET and CHAMFER (geom.js filletPair / chamferPair / polyCorners) ----
