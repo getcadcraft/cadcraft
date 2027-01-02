@@ -275,6 +275,7 @@ export class Engine {
         // feet and inches too, in an architectural or engineering drawing; arithmetic over lengths (0.6 DF.3: 4+7/16)
         const r = readLength(typed, this.doc.meta.lunits, this.doc.meta.units);
         if (r.ok && r.value >= 0) return this.resolve(r.value);
+        if (this.clickTyped(typed)) return;
         if (!r.ok && isArithmetic(typed)) return this.refuse(r);
         break;
       }
@@ -282,6 +283,7 @@ export class Engine {
         if (w.opts.length) {   // a signed length
           const r = readLength(typed, this.doc.meta.lunits, this.doc.meta.units);
           if (r.ok) return this.resolve(r.value);
+          if (w.opts.fromClick && this.clickTyped(typed)) return;   // ARC's radius and chord length
           if (isArithmetic(typed)) return this.refuse(r);
           break;
         }
@@ -293,6 +295,7 @@ export class Engine {
       case 'angle': {
         const r = readAngle(typed);   // degrees, with arithmetic (360/7); a bearing N45°23'30"E or 45°23'30" (SU.932)
         if (r.ok) return this.resolve(rad(r.value) + (w.opts.ucs ? activeUcs(this.doc)?.ang || 0 : 0));   // an absolute angle: from the UCS X axis (DR.8)
+        if (this.clickTyped(typed)) return;
         if (isArithmetic(typed)) return this.refuse(r);
         break;
       }
@@ -495,6 +498,20 @@ export class Engine {
     this.host.prompt(this.promptText());
   }
 
+  /** A point typed at a prompt for a distance or an angle answers as a click there does: measured from the base point, or the first of two. → true when it was one */
+  clickTyped(typed) {
+    const { kind, first, opts: { base, fromClick, ucs, factor } } = this.waiting, last = this.lastPoint;
+    let p = null;
+    if (first) this.lastPoint = first;   // @ counts from the first of the two; neither of them is the last point afterwards, as with clicks
+    try { p = /[,<]/.test(typed) ? this.parsePoint(typed) : null; } finally { this.lastPoint = last; }
+    if (!p) return false;
+    this.click(p, p);
+    if (!base && !fromClick) return true;
+    // say what it came to, as the prompt counts it: "2,5" may have been meant as two and a half
+    const v = fromClick ? fromClick(p) : kind === 'angle' ? angleOf(base, p) : dist(base, p);
+    this.host.print(t('cmd.measured_to', { value: kind === 'angle' ? fmt(deg(normAngle(v - (ucs ? activeUcs(this.doc)?.ang || 0 : 0)))) + '°' : factor ? fmt(v) : this.fmtDistance(v) }));
+    return true;
+  }
   click(point, raw = point) {
     const w = this.waiting;
     if (!w) return false;
@@ -507,7 +524,7 @@ export class Engine {
         return true;   // a deferred tangent (DR.3) or perpendicular (MW.200) rides along
       case 'distance':
         if (w.opts.base) this.resolve(dist(w.opts.base, point));
-        else { w.opts.base = point; this.base = point; this.host.prompt(t('cmd.specify_second_point')); }
+        else { w.opts.base = w.first = point; this.base = point; this.host.prompt(t('cmd.specify_second_point')); }
         return true;
       case 'number':
         if (!w.opts.fromClick) return false;
@@ -516,7 +533,7 @@ export class Engine {
       case 'angle':
         if (w.opts.fromClick) this.resolve(w.opts.fromClick(point));   // ARC's included angle is measured from the start's ray
         else if (w.opts.base) this.resolve(angleOf(w.opts.base, point));
-        else { w.opts.base = point; this.base = point; this.host.prompt(t('cmd.specify_second_point')); }
+        else { w.opts.base = w.first = point; this.base = point; this.host.prompt(t('cmd.specify_second_point')); }
         return true;
       case 'select': {
         const id = this.host.pickAt(raw);
@@ -777,8 +794,9 @@ export class Engine {
    */
   typedRelative(typed) {
     const w = this.waiting;
-    if (!w || w.kind !== 'point') return null;
-    const base = w.opts.base || this.base;
+    const measures = w && (w.kind === 'distance' || w.kind === 'angle' || (w.kind === 'number' && w.opts.fromClick));   // from its own base point (clickTyped)
+    if (!w || (w.kind !== 'point' && !measures)) return null;
+    const base = w.opts.base || (measures ? null : this.base);
     if (!base) return null;
     const s = String(typed ?? '').trim().replace(/\s*([,<@#])\s*/g, '$1');
     if (!/^\*?[^,<@#*]+[,<][^,<@#]+(,[^,<@#]+)?$/.test(s)) return null;
@@ -2819,17 +2837,38 @@ def('MATCHPROP', ['MA', 'PAINTER'], async (c) => {
   }
 }, { helpKey: 'cmd.ma.help' });
 
+/** ROTATE and SCALE › Reference › Points: the new angle or length between two points anywhere. */
+async function twoPoints(c) {
+  c.preview(null);
+  const p = await c.point(t('cmd.mea.p1'));
+  return [p, await c.point(t('cmd.mea.p2'), { base: p })];
+}
+
 def('ROTATE', ['RO'], async (c) => {
   const ids = await c.select();
   if (!ids.size) return;
   const src = [...ids].map((id) => c.doc.get(id));
   const base = await c.point(t('cmd.stretch.base'));
-  const solve = {};   // MW.530
-  c.preview((cur) => followed(c, src.map((e) => ({ id: e.id, entity: txEntity(e, mAbout(base, mRotate(angleOf(base, cur)))) })), solve, false));
-  const a = await c.angle(t('cmd.mtext.rot'), { base, default: c.engine.lastRotation ?? 0 });
+  let copy = false, a;
+  const show = (from) => { const solve = {}; c.preview((cur) => followed(c, src.map((e) => ({ id: e.id, entity: txEntity(e, mAbout(base, mRotate(angleOf(base, cur) - from))) })), solve, copy)); };   // MW.530
+  for (;;) {
+    show(0);
+    a = await c.angle(t('cmd.mtext.rot'), { base, default: c.engine.lastRotation ?? 0, options: [opt('C', 'Copy'), opt('R', 'Reference')] });
+    if (a?.option === 'C') { copy = true; c.print(t('cmd.rotate.copying')); continue; }
+    if (a?.option !== 'R') break;
+    // an angle that is there now, and the one it is to have
+    const zero = activeUcs(c.doc)?.ang || 0;
+    c.preview(null);
+    const from = await c.angle(t('cmd.rotate.reference'), { default: zero, ucs: true });
+    show(from);
+    let to = await c.angle(t('cmd.rotate.new'), { base, default: zero, ucs: true, options: [opt('P', 'Points')] });
+    if (to?.option === 'P') { const [p, q] = await twoPoints(c); to = angleOf(p, q); }
+    a = normAngle(to - from);
+    break;
+  }
   if (a === null || a === undefined) return;
   c.engine.lastRotation = a;
-  apply(c, src, mAbout(base, mRotate(a)), false);
+  apply(c, src, mAbout(base, mRotate(a)), copy);
 }, { helpKey: 'cmd.rotate.rotate_objects_about_base' });
 
 def('SCALE', ['SC'], async (c) => {
@@ -2837,10 +2876,25 @@ def('SCALE', ['SC'], async (c) => {
   if (!ids.size) return;
   const src = [...ids].map((id) => c.doc.get(id));
   const base = await c.point(t('cmd.stretch.base'));
-  c.preview((cur) => { const s = Math.max(dist(base, cur), 1e-9); return src.map((e) => txEntity(e, mAbout(base, mScale(s)))); });
-  const s = await c.distance(t('cmd.scale.specify_scale_factor'), { base });
+  let copy = false, s;
+  const show = (from) => c.preview((cur) => { const k = Math.max(dist(base, cur) / from, 1e-9); return src.map((e) => txEntity(e, mAbout(base, mScale(k)))); });
+  for (;;) {
+    show(1);
+    s = await c.distance(t('cmd.scale.specify_scale_factor'), { base, factor: true, options: [opt('C', 'Copy'), opt('R', 'Reference')] });
+    if (s?.option === 'C') { copy = true; c.print(t('cmd.scale.copying')); continue; }
+    if (s?.option !== 'R') break;
+    // a length that is there now, and the one it is to have
+    c.preview(null);
+    const from = await c.distance(t('cmd.scale.reference'), { default: 1 });
+    if (!(from > 0)) { c.print(t('cmd.scale.reference_zero')); continue; }
+    show(from);
+    let to = await c.distance(t('cmd.scale.new'), { base, default: 1, options: [opt('P', 'Points')] });
+    if (to?.option === 'P') { const [p, q] = await twoPoints(c); to = dist(p, q); }
+    s = to / from;
+    break;
+  }
   if (!s) return;
-  apply(c, src, mAbout(base, mScale(s)), false);
+  apply(c, src, mAbout(base, mScale(s)), copy);
 }, { helpKey: 'cmd.scale.scale_objects_about_base' });
 
 def('MIRROR', ['MI'], async (c) => {

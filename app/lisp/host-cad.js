@@ -331,7 +331,7 @@ export class CadHost {
       }
       const w = E.waiting;
       if (!w) { await this.settle(null); if (!this.nested) continue; }
-      const wait = E.waiting;
+      const wait = E.waiting, from = wait?.opts?.base;
       if (a === PAUSE) {
         if (strict) throw new Error(t('lisp.cmd.nopause'));
         const n = this.nested, top = this.lastStep();
@@ -348,6 +348,7 @@ export class CadHost {
       await this.settle(wait);
       if (this.lastStep() !== top) n.made = true;
       if (this.win?.hit()) await this.refuseWindow(this.win);
+      if (this.nested && E.waiting === wait && !from && wait.opts?.base) continue;   // the first of two points for a distance or an angle: the same question waits for the second
       if (this.nested && E.waiting === wait && wait.kind !== 'select') {
         // not taken: a wrong answer for this prompt
         E.escape();
