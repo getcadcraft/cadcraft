@@ -153,6 +153,24 @@ Aliases: `PO`; or {{ui:Draw}} › {{ui:More}} › {{ui:Point}}. Point objects, o
 
 - `Specify a point`
 
+### DONUT
+
+Aliases: `DO`, `DOUGHNUT`. {{cmd:DONUT}} draws filled rings.
+
+- `Specify inside diameter of donut <0.5>`, `Specify outside diameter of donut <1>`: type them, or click two points. An inside diameter of `0` gives a filled dot.
+- `Specify center of donut`: one donut for each point, until {{key:Enter}}. The two diameters stay set for the next time.
+
+A donut is a closed polyline with a width, so {{cmd:PEDIT}} and Properties can change it.
+
+### SOLID
+
+Alias: `SO`. {{cmd:SOLID}} draws filled areas with three or four straight sides, such as an arrowhead.
+
+- `Specify first point`, `Specify second point`, `Specify third point`, then `Specify fourth point`, or {{key:Enter}} for a triangle. The first two points are one side. The third and fourth can come in either order: all the way round the area, or the third beside the first.
+- It then asks for the third and fourth point of the next area, which starts on the last side. {{key:Enter}} ends.
+
+{{cmd:FILL}} turns the filling of both off and on for the whole drawing. To fill any closed outline, use {{cmd:HATCH}}.
+
 ### XLINE
 
 Aliases: `XL`; or {{ui:Draw}} › {{ui:More}} › {{ui:Construction line}}. Construction lines, endless both ways. See [Construction lines and rays](topic:construction-lines).
