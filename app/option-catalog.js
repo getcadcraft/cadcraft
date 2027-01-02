@@ -175,6 +175,7 @@ export default {"format":"cadcraft-option-catalog","version":1,"commands": {
 "SCANTRACE":[["T","Tolerance"], ["W","Window"], ["A","Arcs"], ["L","Leftovers"], ["R","Run"]],
 "SELECTIONSET":[["S","Save"], ["SE","SElect"], ["A","Add"], ["R","Remove"], ["AT","AddTo"], ["RF","RemoveFrom"], ["H","Hide"], ["SH","SHow"], ["I","Isolate"], ["E","End"], ["RV","ReVeal"], ["REN","REName"], ["D","Delete"], ["?","?"]],
 "SELECTSIMILAR":[["SE","Settings"]],
+"SETBYLAYER":[["Y","Yes"], ["N","No"]],
 "SHOWPLOTSTYLES":[["ON","ON"], ["OFF","OFF"]],
 "SHXFONTS":[["F","Folder"], ["I","Files"], ["L","List"], ["R","Remove"], ["V","Reverse"], ["C","Clear"]],
 "SNAP":[["ON","ON"], ["OFF","OFF"]],

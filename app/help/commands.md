@@ -1471,6 +1471,10 @@ Aliases: `LA`. Jumps to the {{ui:Layers}} panel.
 
 Layers by picking objects; also in the {{ui:Layers}} panel's {{ui:Tools}} menu. {{cmd:LAYISO}}: `Select objects on the layer(s) to be isolated`, then {{key:Enter}}: every other layer goes off. {{cmd:LAYUNISO}} turns them back on. {{cmd:LAYOFF}} and {{cmd:LAYFRZ}}: `Select an object on the layer to be turned off` (or frozen), over and over; `U` takes back the last one, {{key:Enter}} ends. {{cmd:LAYMCUR}}: `Select object whose layer will become current`. {{cmd:LAYON}} turns every layer on, {{cmd:LAYTHW}} thaws every layer. Each command is one undo step. See [Organize a drawing with layers](topic:layers#work-on-layers-by-picking-objects).
 
+### LAYCUR, LAYLCK, LAYULK, SETBYLAYER, LAYERP
+
+More layer commands by picking objects. {{cmd:LAYCUR}}: `Select objects to be changed to the current layer`. {{cmd:LAYLCK}} and {{cmd:LAYULK}}: `Select an object on the layer to be locked` (or unlocked); one pick, or the object you selected before. {{cmd:SETBYLAYER}}: select objects, then `Change ByBlock to ByLayer? [Yes/No] <Yes>` and, with block references, `Include the objects in the blocks? [Yes/No] <Yes>`: their color, linetype, lineweight, transparency and named plot style follow the layer again. {{cmd:LAYERP}} takes back the last change to layer settings and keeps everything you drew since; use it again for the change before that. It does not take back a layer you added, renamed, merged or deleted. Each command is one undo step.
+
 ### LAYWALK
 
 Opens the Layer walk window (also {{ui:Tools}} › {{ui:Layer walk}} in the {{ui:Layers}} panel): the layers with their object counts; {{key:Up}} and {{key:Down}} show one layer at a time without changing the drawing. {{ui:Select objects}} marks the layers of the objects you pick; {{ui:Purge ticked}} deletes empty layers (one undo step); {{ui:Restore on exit}} decides whether the layers stay as shown when you close. Without a window it lists the counts at the command line. See [Organize a drawing with layers](topic:layers#walk-through-the-layers).

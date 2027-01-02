@@ -98,4 +98,9 @@ async function layerLine(c) {
   }
 }
 
-commandRegistry.add('-LAYER', ['-LA'], layerLine, { noRepeat: false, keepSelection: true, help: () => t('cmd.layerline.help') });
+/** One undo step for the whole command, in a LISP routine too: LAYERP takes it back as one. */
+async function oneStep(c, engine) {
+  const mark = c.doc.mark();
+  try { return await layerLine(c, engine); } finally { c.doc.squash(mark, '-LAYER'); }
+}
+commandRegistry.add('-LAYER', ['-LA'], oneStep, { noRepeat: false, keepSelection: true, help: () => t('cmd.layerline.help') });

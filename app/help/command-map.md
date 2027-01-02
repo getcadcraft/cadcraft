@@ -16,7 +16,7 @@ The few that are not the same, or not built:
 - {{cmd:TABLE}}, {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are built.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (552)
+## All commands (557)
 
 | Command | Short names | What it does |
 |---|---|---|
@@ -258,14 +258,17 @@ The few that are not the same, or not built:
 | `KINDLAYER` | `LAYERBYKIND` | Choose the layer new dimensions, hatches, tables and other kinds of object go on (KINDLAYER) |
 | `LASER` | `LASERCUT` | Open the Laser panel: send layers to a laser cutter or engraver (GRBL G-code) |
 | `LASSOMODE` |  | Press and drag draws a lasso (1) or a rectangle (0) |
+| `LAYCUR` |  | Move the objects you select to the current layer |
 | `LAYDEL` |  | Delete a layer and every object on it (in the model, on sheets and in blocks) |
 | `LAYDUP` | `DUPLICATELAYER` | Duplicate a layer with its settings and its objects (name copy, name copy (2) ...) |
 | `LAYER` | `LA`, `DDLMODES`, `LAYERPALETTE`, `CLASSICLAYER` | Open the Layer manager: every layer in one table |
+| `LAYERP` |  | Take back the last change to layer settings, without undoing what you drew since |
 | `LAYERPANEL` |  | Show the layers panel |
 | `LAYERSTATE` | `LAS` | Layer states: save what every layer is set to under a name and bring it back later. LAYERSTATE opens the dialog; -LAYERSTATE asks at the command line. |
 | `LAYFRZ` |  | Freeze the layer of each object you pick |
 | `LAYGROUP` | `LG` | Group layers into folders in the Layers panel. |
 | `LAYISO` |  | Isolate the layers of the selected objects (every other layer off) |
+| `LAYLCK` |  | Lock the layer of the object you pick |
 | `LAYLOCKFADE` |  | Set how much objects on locked layers fade, and whether a click can select them. |
 | `LAYMCH` | `MOVETOLAYER` | Move the selected objects to another layer (name it, pick an object on it, or make a new one) |
 | `LAYMCUR` |  | Make the layer of the object you pick current |
@@ -275,6 +278,7 @@ The few that are not the same, or not built:
 | `LAYOUT` | `LO` | A new sheet with a title block and a viewport |
 | `LAYTHW` |  | Thaw every layer |
 | `LAYTRANS` | `LTR` | Translate the layers of a drawing to a standard: pair them, or load a saved map; objects move, emptied layers go |
+| `LAYULK` |  | Unlock the layer of the object you pick |
 | `LAYUNISO` |  | Turn back on the layers LAYISO turned off |
 | `LAYWALK` |  | Step through the layers of the drawing, one at a time, in a small window; the drawing is not changed unless you ask |
 | `LEADER` | `LEAD` | Leader: an arrowhead, a line with bends and a note (LEAD) |
@@ -447,6 +451,7 @@ The few that are not the same, or not built:
 | `SELPOLY` | `SELPOLYLINE` | SELPOLY adds every polyline. |
 | `SELPREV` | `SELPREVIOUS` | SELPREV adds the objects of the previous selection. |
 | `SELTEXT` |  | SELTEXT adds every text and paragraph text. |
+| `SETBYLAYER` |  | Give the objects you select the color, linetype, lineweight, transparency and plot style of their layer again |
 | `SETVAR` | `SET` | Show and change settings by name; ? lists them |
 | `SHAPEFILL` | `SFILL` | SHAPEFILL gives closed shapes a fill of their own: solid, a hatch pattern, brick or timber at real size, or none. The fill is a hatch linked to its shape, so selecting the shape selects the fill, and moving, stretching and erasing the shape do the same to the fill. A file keeps it as a polyline and a linked hatch. RECTANG and PLINE have the same Fill option. |
 | `SHEETSET` | `SSM`, `SHEETSETMANAGER` | Shows the Sheet Set panel: sheets from many drawings, numbered, published as one PDF. |

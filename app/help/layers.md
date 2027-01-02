@@ -101,8 +101,13 @@ You do not need to know a layer's name: pick an object on it. Type the command, 
 | {{cmd:LAYOFF}} | Click objects one after another: each one's layer is turned off. Type `U` to take back the last one, {{key:Enter}} to finish. |
 | {{cmd:LAYFRZ}} | The same, freezing each layer. |
 | {{cmd:LAYMCUR}} | Click an object: its layer becomes current (and is turned on and thawed). With one object already selected, that one is used. |
+| {{cmd:LAYCUR}} | Select objects, press {{key:Enter}}: they move to the current layer. |
+| {{cmd:LAYLCK}} | Click an object: its layer is locked. |
+| {{cmd:LAYULK}} | Click an object on a locked layer: the layer is unlocked. |
+| {{cmd:SETBYLAYER}} | Select objects, press {{key:Enter}}: their color, linetype, lineweight and transparency follow the layer again. It asks about ByBlock and about the objects inside blocks. |
 | {{cmd:LAYON}} | Turns every layer on. |
 | {{cmd:LAYTHW}} | Thaws every layer. |
+| {{cmd:LAYERP}} | Takes back the last change to layer settings, and keeps what you drew since. Use it again for the change before that. |
 
 The current layer is never turned off or frozen this way: the history says so, and you can make another layer current with {{cmd:LAYMCUR}} first. Picking a block reference uses the reference's own layer.
 

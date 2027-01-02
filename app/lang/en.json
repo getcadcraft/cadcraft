@@ -4236,6 +4236,35 @@
   "cmd.laymcur.help": "Make the layer of the object you pick current",
   "cmd.laymcur.pick": "Select object whose layer will become current",
   "cmd.laymcur.done": "{layer} is now the current layer.",
+  "layobj.cur.help": "Move the objects you select to the current layer",
+  "layobj.cur.select": "Select objects to be changed to the current layer",
+  "layobj.cur.done": {
+    "one": "{n} object moved to layer {layer}, the current layer.",
+    "other": "{n} objects moved to layer {layer}, the current layer."
+  },
+  "layobj.lock.help": "Lock the layer of the object you pick",
+  "layobj.lock.pick": "Select an object on the layer to be locked",
+  "layobj.lock.done": "Layer {layer} is locked.",
+  "layobj.lock.already": "Layer {layer} is already locked.",
+  "layobj.unlock.help": "Unlock the layer of the object you pick",
+  "layobj.unlock.pick": "Select an object on the layer to be unlocked",
+  "layobj.unlock.done": "Layer {layer} is unlocked.",
+  "layobj.unlock.already": "Layer {layer} is not locked.",
+  "layobj.by.help": "Give the objects you select the color, linetype, lineweight, transparency and plot style of their layer again",
+  "layobj.by.select": "Select objects to set by layer",
+  "layobj.by.byblock": "Change ByBlock to ByLayer?",
+  "layobj.by.blocks": "Include the objects in the blocks?",
+  "layobj.by.done": {
+    "one": "{n} object is set by its layer.",
+    "other": "{n} objects are set by their layers."
+  },
+  "layobj.by.inblocks": {
+    "one": "{n} block definition is changed too.",
+    "other": "{n} block definitions are changed too."
+  },
+  "layobj.prev.help": "Take back the last change to layer settings, without undoing what you drew since",
+  "layobj.prev.done": "The layers are as they were before the last change to them.",
+  "layobj.prev.none": "No earlier layer settings to go back to.",
   "cmd.laymch.help": "Move the selected objects to another layer (name it, pick an object on it, or make a new one)",
   "cmd.laymch.select": "Select objects to move to another layer",
   "cmd.laymch.target": "Layer to move to: type its name, or [Object/Name/New] (? lists the layers)",
