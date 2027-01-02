@@ -132,7 +132,7 @@ export function installSolid(def, opt, lookup, { need3d, drive, select3d }) {
       const v = await ask(c, t(want === 'face' ? 'solidedit.pick_faces' : 'solidedit.pick_edges', { n: have().length }), want);
       if (v?.picked) continue;
       if (!String(v ?? '').trim()) break;
-      if (String(v).trim().toUpperCase() === 'ALL' && ws.th.path.length) { ws.selectAll(); ws.th.setSel(have()); continue; }
+      if (/^_?ALL$/i.test(String(v).trim()) && ws.th.path.length) { ws.selectAll(); ws.th.setSel(have()); continue; }
       c.print(t('solidedit.click_' + want));
     }
     if (!have().length) { c.print(t('cmd3d.nothing_selected')); return false; }
