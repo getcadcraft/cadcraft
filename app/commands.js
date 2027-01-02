@@ -148,7 +148,7 @@ function placeOf(e) {
 
 export class Cancel extends Error { constructor() { super('Cancel'); } }
 const VIEW_CMDS = new Set(['ZOOM', 'PAN']);   // s-3283: these run inside a waiting command
-const TRANSPARENT = new Set(['ZOOM', 'PAN', 'OSNAP', 'SETVAR', 'HELP', 'REGEN', 'OSOPTIONS', 'DYNPIFORMAT', 'DYNPICOORDS']);   // s-3287: what 'NAME may run (and any setting's name)
+const TRANSPARENT = new Set(['ZOOM', 'PAN', 'OSNAP', '-OSNAP', 'ORTHO', 'SNAP', 'REDRAW', 'SETVAR', 'HELP', 'REGEN', 'OSOPTIONS', 'DYNPIFORMAT', 'DYNPICOORDS']);   // s-3287: what 'NAME may run (and any setting's name)
 
 const fmt = (n) => (Math.abs(n) < 1e-10 ? '0' : Number(n.toFixed(4)).toString());
 
@@ -1071,6 +1071,7 @@ export function lookup(name) {
   const dashed = raw.replace(/^[_.']+/, '');
   if (dashed.startsWith('-') && COMMANDS.has(dashed)) return COMMANDS.get(dashed);   // s-3253: _.-LAYER
   if (raw === '-PU') return COMMANDS.get('-PURGE');   // MW.1255: PU's dashed form asks nothing, unlike PU
+  if (dashed === '-OS') return COMMANDS.get('-OSNAP');
   const u = raw.replace(/^[_.'-]+/, '');
   return COMMANDS.get(u) || COMMANDS.get(ALIASES.get(u));
 }
@@ -5206,6 +5207,8 @@ def('SHORTCUTS', ['KEYS'], async (c) => {
 
 // ---- OSNAP / DDOSNAP / SHORTCUTMENU: the object snap menu by name (desktop report 2026-11-05) ----
 def('OSNAP', ['DDOSNAP', 'OSNAPSETTINGS', 'SHORTCUTMENU'], async (c) => {
+  const line = COMMANDS.get('-OSNAP');
+  if (line?.given?.(c.engine)) return line.fn(c);   // drafting-line-cmd.js
   if (!c.host.openSnapKinds) { c.print(t('cmd.osnap.browser')); return; }
   c.host.openSnapKinds();
 }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.osnap.help' });

@@ -20,7 +20,7 @@ import { parseColor } from './color-dialog.js';
 import { linetypeNames, ltLabel, lwLabel, LINEWEIGHTS } from './linetypes.js';
 import { readLength, readNumber, unitsOf } from './units.js';
 
-const ACI_NAME_KEYS = ['app.aci.red', 'app.aci.yellow', 'app.aci.green', 'app.aci.cyan', 'app.aci.blue', 'app.aci.magenta', 'app.ink_black_white', 'app.aci.gray', 'app.light_gray'];
+export const ACI_NAME_KEYS = ['app.aci.red', 'app.aci.yellow', 'app.aci.green', 'app.aci.cyan', 'app.aci.blue', 'app.aci.magenta', 'app.ink_black_white', 'app.aci.gray', 'app.light_gray'];
 const THICK_TYPES = new Set(['line', 'circle', 'arc', 'poly', 'point', 'text']);   // as the Properties panel (propdefs.js TH_TYPES)
 const same = (a, b) => a.toUpperCase() === b.toUpperCase();
 const without = (e, k) => { const o = { ...e }; delete o[k]; return o; };
