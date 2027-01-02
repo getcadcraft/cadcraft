@@ -16,13 +16,14 @@ The few that are not the same, or not built:
 - {{cmd:TABLE}}, {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are built.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (562)
+## All commands (569)
 
 | Command | Short names | What it does |
 |---|---|---|
 | `+PUBLISH` |  | Open the Publish dialog with a .dsd sheet list |
 | `3DORBIT` | `3DO`, `ORBIT` | Orbit the 3D view with the left button |
 | `ACCESS` | `AX` | Turn drafting without sight on or off: results spoken through your screen reader, a keyboard cursor on the drawing, snap sounds and spoken commands. |
+| `ADDSELECTED` |  | Draw another object of the kind you pick, with its layer, color, linetype and style |
 | `AIOUT` | `EXPORTAI`, `AIEXPORT` | AIOUT: write the selected objects (or the open layout, or the whole drawing) as a PDF-compatible .ai file, one layer per drawing layer. |
 | `ALIASEDIT` |  | Edit command aliases in one text file (the familiar L, *LINE format) |
 | `ALIGN` | `AL` | Move and turn objects so that source points land on destination points (one, two or three pairs), and scale them if you want |
@@ -101,7 +102,7 @@ The few that are not the same, or not built:
 | `CLEANUP` |  | Find ends that almost meet and lines that are almost level, plumb, parallel or square; show each one and repair the ones you choose. |
 | `CLIPMASK` |  | CLIPMASK clips objects to a closed shape. Make: select the objects with the shape among them (the top-most closed object in the draw order is the shape, or choose Pick shape). The shape itself is not drawn unless you choose Show shape. Release gives the objects back. Edit contents shows everything faintly while you work; Done ends it. A mask inside a mask works. DXF and DWG keep the mask, and other programs show the objects unclipped. |
 | `CLOSE` |  | Close the open drawing (asks about unsaved changes) |
-| `CLOSEALL` |  | Close every open drawing (one question about unsaved changes) |
+| `CLOSEALL` | `QUIT`, `EXIT` | Close every open drawing (one question about unsaved changes) |
 | `COLOR` | `COL`, `COLOUR`, `-COLOR`, `-COLOUR` | Set the color new objects get |
 | `COMMANDLINE` | `CMDLINE` | Dock or float the command line, make it one line, set its history lines, or open the history (F2) |
 | `COMPAREFILE` | `DWGCOMPARE` | Compare the drawing with a DWG or DXF file: what is only here, only there or changed (DWGCOMPARE) |
@@ -181,6 +182,7 @@ The few that are not the same, or not built:
 | `DONUT` | `DO`, `DOUGHNUT` | Draw filled rings, or filled dots with an inside diameter of 0. |
 | `DOOR` | `DR` | Put a door in a wall. The side you click is the side it swings to. |
 | `DRAWORDER` |  | Change the draw order: bring objects to the front, send them to the back, or put them above or under other objects. |
+| `DSETTINGS` | `DS`, `SE`, `DDRMODES` | Open the list of object snaps, and see where the other drafting settings are |
 | `DUPLICATE` | `DUP` | A copy that moves with the pointer: click to put it down (Ctrl+D) |
 | `DWGPROPS` | `DRAWINGPROPS` | The drawing's properties: title, author and the rest, and your own name and value pairs |
 | `DXFOUT` |  | Download the drawing as DXF R12 (Save keeps its own format) |
@@ -242,6 +244,7 @@ The few that are not the same, or not built:
 | `HISTORY` | `HIST` | HISTORY (HIST): the versions of this drawing — copies kept on this computer when Studio saves it, and the cloud's versions — to open, restore, and compare with what changed shown in color. |
 | `HOLENOTE` | `HN` | Place a hole note such as 4x Ø6.5 THRU with one pick; it follows the circle |
 | `HTMLOUT` | `WEBPAGE` | Save the plotted drawing as one web page that opens offline |
+| `HYPERLINK` | `-HYPERLINK` | Give the selected objects a link address, or take it off |
 | `ID` |  | Coordinates of a point |
 | `IMAGE` | `IM` | Give CadCraft the picture files a drawing uses (a DWG stores only where they were). |
 | `IMAGEADJUST` | `IAD` | IMAGEADJUST (IAD): brightness, contrast, fade, saturation and hue of the selected pictures or sheet viewports; Reset puts one value, or all, back. |
@@ -283,7 +286,7 @@ The few that are not the same, or not built:
 | `LAYULK` |  | Unlock the layer of the object you pick |
 | `LAYUNISO` |  | Turn back on the layers LAYISO turned off |
 | `LAYWALK` |  | Step through the layers of the drawing, one at a time, in a small window; the drawing is not changed unless you ask |
-| `LEADER` | `LEAD` | Leader: an arrowhead, a line with bends and a note (LEAD) |
+| `LEADER` | `LEAD`, `QLEADER`, `LE` | Leader: an arrowhead, a line with bends and a note (LEAD) |
 | `LEGACYTEXT` | `TEXTTOUNICODE`, `VNTEXT` | Converts text typed with old Vietnamese fonts (TCVN3 / ABC fonts such as .VnTime, and VNI fonts such as VNI-Times) to Unicode. Such text is already shown as it reads; this rewrites it for good, with a count and one undo step. |
 | `LEGEND` | `LEG` | A table of the blocks and layers this drawing uses |
 | `LENGTHEN` | `LEN` | Lengthen or shorten lines, arcs and polylines: by an amount, a percentage, to a total, or by dragging (LEN) |
@@ -318,13 +321,14 @@ The few that are not the same, or not built:
 | `MODEL` |  | Open the model, as clicking its tab does. |
 | `MODELBG` | `MBG` | MODELBG sets the color of the drawing area in model space: follow the theme, white, gray, black or a color of your own. The crosshair, the selection colors and the snap marks change to stay visible on it. Sheets keep the theme. The choice is kept in this browser, not in the drawing. |
 | `MOVE` | `M` | Move objects by a base point and a second point |
+| `MREDO` |  | Redo several undone steps at once |
 | `MSPACE` | `MS` | Work on the model through a viewport of the open sheet (or double-click inside the viewport). |
 | `MTEXT` | `MT`, `T` | Paragraph text: drag its width, then type in place; Enter starts a new paragraph (T) |
 | `MVIEW` | `MV` | A viewport onto the model, on a layout |
 | `NAMEDVIEW` | `NV`, `VIEWS` | Named views: save the view on screen (or a window) under a name and go back to it (NV) |
 | `NCOPY` |  | Copy objects out of a block reference or a linked drawing into the drawing, without exploding it. |
 | `NEARBY` |  | Say what lies close to the cursor, nearest first, with the distance and the side. |
-| `NEW` |  | Start a new drawing |
+| `NEW` | `QNEW` | Start a new drawing |
 | `NEWLAYOUT` |  | A new sheet with a title block and a viewport |
 | `NEWTEMPLATE` | `-NEWTEMPLATE`, `NEWDRAWINGTEMPLATE` | NEWTEMPLATE keeps a drawing of your own in this browser as the template every new drawing starts from (NEW, the first drawing, a new tab). Use this drawing, Choose a file…, or None. -NEWTEMPLATE does the same by words. |
 | `OBJECTSCALE` | `OBJSCALE` | Annotation scales of annotative text and dimensions: add a scale, delete one, add the current scale, or list them (each viewport shows them at the size for its own scale) |
@@ -340,9 +344,10 @@ The few that are not the same, or not built:
 | `OPENING` |  | Pick a door or window of a wall: the wall and that opening are selected, and Properties shows the opening on its own page. Clicking an opening does the same. |
 | `OPENINGMODE` |  | Choose what the doors and windows of a wall do when you stretch it: follow its start, or stay where they are unless picked with the wall. |
 | `OPTIONKEYS` | `OPTKEYS` | Give command options letters of your own (ARRAY.PO, P), in one text file |
+| `OPTIONS` | `OP`, `PREFERENCES` | Open the Settings window |
 | `ORIGINMARK` | `OMK` | ORIGINMARK shows or hides a small marker on the drawing's origin, the point 0,0 of the world coordinate system. It is off by default. The choice is kept in this browser. |
 | `ORTHO` |  | Turn Ortho on or off: points go straight across or straight up and down (F8) |
-| `OSNAP` | `DDOSNAP`, `OSNAPSETTINGS`, `SHORTCUTMENU` | Open the object snap menu: pick which snaps are on. Also a right-click on Snap in the status bar. |
+| `OSNAP` | `OS`, `DDOSNAP`, `OSNAPSETTINGS`, `SHORTCUTMENU` | Open the object snap menu: pick which snaps are on. Also a right-click on Snap in the status bar. |
 | `OSOPTIONS` |  | What object snap leaves out: hatches (1), the ends of dimension extension lines (4, on to start with) |
 | `OVERKILL` |  | Delete duplicate objects and merge overlapping or end-to-end lines and arcs, within a tolerance. |
 | `PAGESETUP` | `PSETUP` | Page setups: named plot settings (paper, what to plot, scale, offset, plot style table, pen) kept in the drawing. Make, change, delete, set one current for a sheet, copy them from another drawing, and add paper sizes with margins |
@@ -488,8 +493,9 @@ The few that are not the same, or not built:
 | `TABLESTYLE` | `TS` | Table styles: text heights, alignment, margin and borders for title, header and data rows |
 | `TAGS` |  | Tags on block references: define a tag (kind, allowed values, blocks it applies to), set it on the selected references, and list them as a schedule that you can save as CSV |
 | `TCIRCLE` |  | Draw a circle, slot or rectangle round each selected text. |
+| `TCOUNT` |  | Number many texts at once: before the text, after it, or in its place |
 | `TEXT` | `DT`, `DTEXT` | Single-line text; Enter starts the next line |
-| `TEXTEDIT` | `ED`, `DDEDIT` | Edit text in place: pick a text (or double-click one) (ED) |
+| `TEXTEDIT` | `ED`, `DDEDIT`, `MTEDIT` | Edit text in place: pick a text (or double-click one) (ED) |
 | `TEXTMASK` | `TMASK` | Put a background mask behind texts (the drawing's background or a color), or take it away. |
 | `TEXTPATH` | `ARCTEXT`, `TEXTONPATH` | Set text along a line, arc, circle, polyline, spline or ellipse: side, gap, justification (including Fit), letter spacing, reverse. Each letter is ordinary single-line text, grouped. |
 | `TEXTTOFRONT` |  | Bring all text, dimensions and leaders in front of everything else. |
@@ -500,6 +506,7 @@ The few that are not the same, or not built:
 | `TOOLBARROWS` |  | Choose how many rows the toolbar uses: wrap to fit, 2, or 1 (Shift+Ctrl+F1) |
 | `TOOLPALETTES` | `TP` | TOOLPALETTES (TP) shows the Tool palettes panel: tabs of your own blocks, hatches and commands. Drag selected blocks or hatches from the drawing onto a tab, or right-click one while the panel is open. Click a tool to use it. Export saves the tabs as one file for someone else. The palettes are kept on this computer. |
 | `TOPAREA` |  | Make the bars above the drawing standard or compact |
+| `TORIENT` |  | Turn text that reads upside down, or give many texts one angle, each about its own middle |
 | `TOUCHCROSSHAIR` | `TCX` | Offset crosshair for drafting with a finger: one finger moves a crosshair that sits above and beside it, so the finger does not cover the pick point. Lifting the finger picks nothing; the Click button or a tap with a second finger picks at the crosshair, and holding Click while you move drags. A long press or the Enter button is Enter. Two fingers pan and zoom. Options: ON, OFF, Auto (on only where a finger is the only pointer), Distance, Side. |
 | `TOUR` | `TUTORIAL` | Take the six-step first-drawing tour again |
 | `TRIM` | `TR` | Cut objects back to where others cross them: click a piece, drag through several, or Shift+click to extend |
