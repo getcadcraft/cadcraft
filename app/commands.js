@@ -87,6 +87,7 @@ import { installLayerTools } from './layertools.js';
 import { installLayerMove } from './layermove-cmds.js';   // 0.15 VX.2: LAYMCH, COPYTOLAYER
 import { installProps } from './propcmds.js';
 import { installWorkspaceCommands } from './workspace-cmd.js';
+import { purgeLine } from './purge-line.js';   // -PURGE with its answers from a routine or a script
 import { installLisp } from './lisp/install.js';
 import { isXrefRoot } from './xref.js';
 import { layerForNew } from './kind-layers.js';   // MW.71
@@ -4910,8 +4911,9 @@ async function libraryBlock(c) {
   return { name: r.name, item: pick.item, attrs: libraryAttrs(c.doc.blocks.get(r.name), nextNumber(c.doc)) };
 }
 
-/** PURGE as it always was (-PURGE, scripts, macros): unused block definitions, no questions. */
-function purgeBlocks(c) {
+/** PURGE as it always was (-PURGE, scripts, macros): unused block definitions, no questions; a routine or script may say what to purge. */
+async function purgeBlocks(c) {
+  if (await purgeLine(c)) return;
   let n = 0;
   c.doc.change('PURGE', () => {
     // a block used only by unused blocks goes too: repeat until nothing changes
@@ -4923,10 +4925,10 @@ function purgeBlocks(c) {
   c.print(n ? t('cmd.purge.removed', { n }) : t('cmd.purge.none'));
 }
 def('PURGE', ['PU'], async (c) => {   // MW.1255: typed or picked by a person = the list with a tick each (purge-ui.js)
-  if (c.engine.fromScript || !c.host.purgeDialog) { purgeBlocks(c); return; }
+  if (c.engine.fromScript || c.engine.ahead || !c.host.purgeDialog) { await purgeBlocks(c); return; }   // ahead: a LISP routine or a toolbar button
   await c.host.purgeDialog();
 }, { noRepeat: true, keepSelection: true, helpKey: 'purgeui.help' });
-def('-PURGE', ['-PU'], async (c) => { purgeBlocks(c); }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.purge.remove_block_definitions_nothing' });
+def('-PURGE', ['-PU'], purgeBlocks, { noRepeat: true, keepSelection: true, helpKey: 'cmd.purge.remove_block_definitions_nothing' });
 
 // ---- layouts and plotting ----
 

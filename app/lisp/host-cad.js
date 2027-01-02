@@ -276,11 +276,12 @@ export class CadHost {
    */
   async command(args, opts = {}) {
     const win = this.win = watchWindows();   // s-3253: a window would leave the routine waiting for ever
+    const ahead = this.engine.ahead;
     try {
       const r = await this.answer(args, opts);
       if (win.hit()) await this.refuseWindow(win);
       return r;
-    } finally { win.stop(); if (this.win === win) this.win = null; }
+    } finally { win.stop(); this.engine.ahead = ahead; if (this.win === win) this.win = null; }
   }
 
   /** The window is closed, the command ended, and the routine stops with the reason. */
@@ -301,6 +302,7 @@ export class CadHost {
     const undo = async (n) => { for (const cmd = this.lookup('UNDO'); n > 0 && E.doc.canUndo; n--) { this.start(cmd); await this.settle(null); } };
     for (const [i, a] of args.entries()) {
       if (a === null || a === undefined) continue;
+      E.ahead = () => args.slice(i + 1);   // what comes after this answer (purge-line.js)
       if (asks) {
         const was = asks; asks = null;
         if (was === 'more') { if (this.undoOptions.takeMore(a)) continue; } else {

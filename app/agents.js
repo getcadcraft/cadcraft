@@ -306,6 +306,13 @@ export function nextTyped(rest, expecting) {
   return i < 0 ? [rest, null] : [rest.slice(0, i), rest.slice(i + 1)];
 }
 
+/** The answers a typed line still holds: each space ends one, two spaces give an empty one, "My layer" in quotes is one. */
+function piecesOf(rest) {
+  const out = [];
+  for (let more = rest, piece; more !== null && out.length < 4;) { [piece, more] = nextTyped(more, 'word'); out.push(piece); }
+  return out;
+}
+
 /**
  * Type at the command line. `input` as a list: each item (a string, or {pick}/{window}/{entity}/{escape}) answers the next
  * prompt. As one string: typed text — each line, and each space in it, ends an answer (nextTyped; 0.7 MCP-ANSWERS). A
@@ -315,7 +322,7 @@ export function nextTyped(rest, expecting) {
  */
 export async function runInput(engine, doc, host, input, { select = null, label = null, prefix = '', timeout = 60000, capture, keepOpen = false, resume = false } = {}) {
   const typed = !Array.isArray(input);
-  const lines = typed ? scriptLines(input) : input;
+  const lines = typed ? scriptLines(input) : input, aheadWas = engine.ahead;
   const printed = [], cmds = [];
   const stopCapture = capture ? capture((s) => { for (const l of String(s ?? '').split('\n')) if (printed.length < 2000) printed.push(l); }) : () => {};
   const onCmd = host.onCommand;
@@ -332,7 +339,8 @@ export async function runInput(engine, doc, host, input, { select = null, label 
     release = doc.hold();   // one undo step, however many commands the script has
     const mark = doc.mark();
     let error = null, waiting = null;
-    const one = async (raw) => {
+    const one = async (raw, next) => {
+      engine.ahead = next;   // what comes after this answer (purge-line.js)
       const r = feed(engine, doc, host, raw);
       if (r) { error = r; return false; }
       if (!(await settle(engine, timeout, win.hit))) { error = 'The command did not finish within ' + Math.round(timeout / 1000) + ' s.'; return false; }
@@ -345,15 +353,18 @@ export async function runInput(engine, doc, host, input, { select = null, label 
       }
       return true;
     };
-    outer: for (const raw of lines) {
-      if (!typed || typeof raw !== 'string') { if (!(await one(raw))) break; continue; }
-      let rest = raw;
-      do {
-        const [piece, more] = nextTyped(rest, engine.busy ? (engine.waiting?.opts.word ? 'word' : engine.expects) : null);
-        if (!(await one(piece))) break outer;
-        rest = more;
-      } while (rest !== null);
-    }
+    try {
+      outer: for (const [i, raw] of lines.entries()) {
+        const after = lines.slice(i + 1, i + 4);
+        if (!typed || typeof raw !== 'string') { if (!(await one(raw, () => after))) break; continue; }
+        let rest = raw;
+        do {
+          const [piece, more] = nextTyped(rest, engine.busy ? (engine.waiting?.opts.word ? 'word' : engine.expects) : null);
+          if (!(await one(piece, () => [...piecesOf(more), ...after.flatMap((l) => (typeof l === 'string' ? piecesOf(l) : [l]))]))) break outer;
+          rest = more;
+        } while (rest !== null);
+      }
+    } finally { engine.ahead = aheadWas; }
     if (engine.busy) {
       waiting = { command: engine.running, kind: engine.expects, prompt: engine.waiting ? engine.promptText() : '' };
       if (keepOpen && !error) waiting.open = true;
