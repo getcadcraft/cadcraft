@@ -1052,7 +1052,7 @@ Aliases: `ATT`, `DDATTDEF`, `-ATTDEF`; or {{ui:Blocks}} › {{ui:More}} › {{ui
 
 ### ATTSYNC
 
-`Update the attributes of which block's references [Name/Select/All] <Select>`. Values kept; new attributes get their default, removed ones go, placements reset.
+`Update the attributes of which block's references [Name/Select/All] <Select>`. Values kept; new attributes get their default, removed ones go, placements reset. A script or a LISP routine may give a name with `*`, or several with commas.
 
 ### BATTMAN
 
@@ -1521,6 +1521,7 @@ Aliases: `CMDLINE`. `Command line [Docked at the bottom/Floating/One line/Histor
 
 Aliases: `UN`. How lengths are written and typed.
 
+- Scripts and LISP routines may also give the answers of `-UNITS` in other programs: length format `1` to `5`, its precision, angle format `1` to `5`, its precision, direction, clockwise. CadCraft keeps the first four; its angles always start at east and run counter-clockwise.
 - `Enter length format [Scientific/Decimal/Engineering/Architectural/Fractional] <current>`
 - Architectural and Fractional: `Enter denominator of smallest fraction to display (1, 2, 4, 8, 16, 32, 64, 128 or 256)`. The others: `Enter number of decimal places (0 to 8)`.
 

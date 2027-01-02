@@ -24,6 +24,7 @@
 import { mmul } from './m3d/vec.js';   // MW.1528
 import { outline2d, trueProfile, curveOutline, curvePath, hasCurve, makePrism, makeBox, makeCylinder, makeWedge, solidsOf, STYLES } from './model3d.js';
 import { t } from './i18n.js';
+import { nextAnswers, asName, inRoutine } from './routine-answers.js';
 import { makeTapered, makeRevolved, makeSwept, leanVolume, keepVolume } from './shapes3d.js';
 import * as G from './geom.js';
 import { installSolid } from './solid-cmd.js';
@@ -51,6 +52,14 @@ function tooSmall(c, k, ...sizes) {
 const in3d = (c) => !!c.host.ws3d?.active;
 
 /** The 3D tab, opened when needed (null in a host without one). */
+/** What a script or a LISP routine wants of VIEW: 'named' (Save, Restore, Window, Delete or ? and a name), 'top' (a LISP routine in the flat drawing), or '' (a 3D view). */
+function viewLine(c) {
+  const [a, b] = nextAnswers(c), is = (x, re) => typeof x === 'string' && re.test(x);
+  const have = () => (c.doc.views || []).some((v) => (v.layout ?? null) === (c.doc.layout?.name ?? null) && v.name.toLowerCase() === String(b).trim().toLowerCase());
+  if (is(a, /^(\?|_(S|SAVE|W|WINDOW|D|DELETE|RESTORE))$/i)) return 'named';
+  if (is(a, /^_?(R|S|W|D|RESTORE|SAVE|WINDOW|DELETE)$/i) && b && (have() || asName(c, b, 'VIEW'))) return 'named';
+  return !in3d(c) && inRoutine(c, 'VIEW') && (is(a, /^_?T(OP)?$/i) || (is(a, /^_?O(RTHOGRAPHIC)?$/i) && is(b, /^_?T(OP)?$/i))) ? 'top' : '';
+}
 async function need3d(c) {
   if (in3d(c)) return c.host.ws3d;
   if (c.host.open3d) { const ws = await c.host.open3d(); if (ws?.active) return ws; }
@@ -330,6 +339,14 @@ export function install3d(def, opt, lookup) {
   const VIEW_OPTS = [opt('I', t('opt.iso')), opt('T', t('opt.top')), opt('BO', t('opt.bottom')), opt('F', t('opt.front')), opt('BA', t('opt.back')), opt('L', t('opt.left')), opt('R', t('opt.right')), opt('P', t('opt.perspective')), opt('PA', t('opt.parallel')), opt('E', t('opt.extents'))];
   const VIEW_KEYS = { I: 'iso', T: 'top', BO: 'bottom', F: 'front', BA: 'back', L: 'left', R: 'right', P: 'persp', PA: 'parallel', E: 'extents' };
   def('VIEW', ['-VIEW', 'V'], async (c) => {
+    const to = c.engine.ahead ? viewLine(c) : '';
+    if (to === 'named') return lookup('NAMEDVIEW').fn(c);
+    if (to === 'top') {   // the flat drawing seen from above, as it always is: the world's X axis level, everything in sight
+      for (const o of ['O', 'T']) if (o === 'T' || /^_?O/i.test(nextAnswers(c)[0])) await c.keyword(t('cmd3d.view.choose_view'), { options: [{ key: o, label: o === 'O' ? 'Orthographic' : 'Top' }] });   // i18n-ignore (what a routine writes)
+      await lookup('TURNWORLD').fn(c);
+      c.host.zoomExtents?.();
+      return;
+    }
     const ws = await need3d(c);
     if (!ws) return;
     const v = await c.keyword(t('cmd3d.view.choose_view'), { options: VIEW_OPTS });
