@@ -50,7 +50,7 @@ import { ensureLibraryBlock, libraryAttrs, stretchRefused } from './libplace.js'
 import { Clipboard, makeClip, basePoint, pastePreview, pasteClip, pasteScale, pasteMatrix } from './clipboard.js';
 import { wblockDoc } from './wblock.js';
 import { colorFields } from './book-color.js';   // FX.860: a new object made from another takes its color book name too
-import { withPlain } from './mtext.js';
+import { withPlain, plainOf, hasFormatting } from './mtext.js';
 import { isShapeFont } from './shx-text.js';
 import * as TS from './textstyles.js';
 import { listStyles, currentName, styleOf, setCurrent, saveStyle, renameStyle, deleteStyle, applyStyle, differences, findName } from './dimstyles.js';
@@ -1859,16 +1859,32 @@ def('-STYLE', [], (c) => textStyleLine(c), { noRepeat: true, keepSelection: true
 
 const MTEXT_JUST = { TL: ['left', 'top'], TC: ['center', 'top'], TR: ['right', 'top'], ML: ['left', 'middle'], MC: ['center', 'middle'], MR: ['right', 'middle'], BL: ['left', 'bottom'], BC: ['center', 'bottom'], BR: ['right', 'bottom'] };
 
-/** The text's words: the host's in-place editor, or lines typed at the command line (an empty line ends). → patch | null */
+/**
+ * Does the routine, script or button that runs this give the words? In a script a next line that starts with a command is that command, unless
+ * an empty line follows it soon, as after words ("Line to be removed").
+ */
+function wordsGiven(c) {
+  const button = !!c.engine.ahead?.button, next = (c.engine.ahead?.() || []).filter((a) => a !== null && a !== undefined), [a, b] = next;
+  if (button && (a === '' || a === '\\')) return false;   // an Enter or a pause in a toolbar button is no word: the box opens
+  if (!next.length || !(button || c.engine.fromScript) || typeof a !== 'string' || !(lookup(a) || c.engine.variableCommand?.(a))) return next.length > 0;
+  if (button) return next.length === 2 && b === '';   // "…;Line;;": the word, and the Enter that ends the text. Anything more is the next command
+  return !/^['._]/.test(a) && !/^([@#*]?-?[\d.]+[,<].*|_?(ALL|L|LAST|P|PREVIOUS))$/i.test(String(b)) && next.includes('');
+}
+
+/** The text's words: the host's in-place editor, or lines typed at the command line (an empty line ends), as a routine, script or button does. → patch | null */
 async function textWords(c, e) {
-  if (c.host.editText) return c.host.editText(e);
+  const given = wordsGiven(c);
+  if (c.host.editText && !given) return c.host.editText(e);
   const lines = [];
   for (;;) {
     const line = await c.string(lines.length ? t('cmd.mtext.more') : t('cmd.mtext.enter'), { raw: true });
     if (!line) break;
     lines.push(line);
   }
-  return lines.length ? { s: lines.join('\n') } : null;
+  if (!lines.length) return null;
+  const s = lines.join('\n');
+  if (!given) return { s };
+  return { s: plainOf(s), ...(hasFormatting(s) ? { mt: lines.join('\\P') } : {}) };   // the codes of a routine's text: \\P a new line, {\\C1;…} red
 }
 mleaderHooks.words = textWords;   // MW.1204: LEADER (leader-cmd.js) takes its note through the same entry
 

@@ -735,6 +735,19 @@ Gives many texts a new height, each in its own place.
 
 A paragraph's width grows with its text, so its lines break where they did.
 
+### TCOUNT
+
+Numbers many texts at once: room numbers, seats, rows of a list.
+
+- `Select text objects to number`.
+- `Sort the texts by [X/Y/Select-order]`: `X` from left to right, `Y` from top to bottom, `S` in the order you picked them.
+- `Specify starting number and increment (Start,increment) <1,1>`: `10,5` gives 10, 15, 20. Decimals stay as you type them: `1.0,0.5` gives 1.0, 1.5, 2.0.
+- `Placement of numbers in text [Overwrite/Prefix/Suffix]`: in place of the text, before it or after it.
+
+### TORIENT
+
+`Select text objects`, then {{key:Enter}}: text that reads upside down is turned half round. Or type an angle, and every text gets it. Each text turns about its own middle.
+
 ### JUSTIFYTEXT
 
 Changes the justification of text without moving it: `Select text objects`, then `Enter a justification option`. Only the insertion point goes to another place. In a paragraph, `L`, `C` and `R` are its top left, top center and top right.
@@ -899,7 +912,7 @@ Aliases: `MLS`. Opens the multileader style manager: the drawing's styles, a pre
 
 ### LEADER
 
-Aliases: `LEAD`. `Specify leader arrowhead location [Format]`, then `Specify next point (Enter to finish) [Format/Undo]` for each bend and the last point, Enter, and the note in the in-place box (an empty note makes a leader with no note). `Format` asks `Arrow or None` and `Straight or Spline`. Makes a multileader with no landing and no style, marked as a simple leader. A leader in an opened DWG or DXF file is this same object; its note is a text object of its own. A simple leader with no note is saved as a leader in DWG and DXF 2000 or later (DXF R12 keeps its lines and arrowhead).
+Aliases: `LEAD`, `QLEADER`, `LE`. `Specify leader arrowhead location [Format]`, then `Specify next point (Enter to finish) [Format/Undo]` for each bend and the last point, Enter, and the note in the in-place box (an empty note makes a leader with no note). `Format` asks `Arrow or None` and `Straight or Spline`. Makes a multileader with no landing and no style, marked as a simple leader. A leader in an opened DWG or DXF file is this same object; its note is a text object of its own. A simple leader with no note is saved as a leader in DWG and DXF 2000 or later (DXF R12 keeps its lines and arrowhead).
 
 ### TABLE
 

@@ -16,7 +16,7 @@ The few that are not the same, or not built:
 - {{cmd:TABLE}}, {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are built.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (562)
+## All commands (564)
 
 | Command | Short names | What it does |
 |---|---|---|
@@ -283,7 +283,7 @@ The few that are not the same, or not built:
 | `LAYULK` |  | Unlock the layer of the object you pick |
 | `LAYUNISO` |  | Turn back on the layers LAYISO turned off |
 | `LAYWALK` |  | Step through the layers of the drawing, one at a time, in a small window; the drawing is not changed unless you ask |
-| `LEADER` | `LEAD` | Leader: an arrowhead, a line with bends and a note (LEAD) |
+| `LEADER` | `LEAD`, `QLEADER`, `LE` | Leader: an arrowhead, a line with bends and a note (LEAD) |
 | `LEGACYTEXT` | `TEXTTOUNICODE`, `VNTEXT` | Converts text typed with old Vietnamese fonts (TCVN3 / ABC fonts such as .VnTime, and VNI fonts such as VNI-Times) to Unicode. Such text is already shown as it reads; this rewrites it for good, with a count and one undo step. |
 | `LEGEND` | `LEG` | A table of the blocks and layers this drawing uses |
 | `LENGTHEN` | `LEN` | Lengthen or shorten lines, arcs and polylines: by an amount, a percentage, to a total, or by dragging (LEN) |
@@ -488,6 +488,7 @@ The few that are not the same, or not built:
 | `TABLESTYLE` | `TS` | Table styles: text heights, alignment, margin and borders for title, header and data rows |
 | `TAGS` |  | Tags on block references: define a tag (kind, allowed values, blocks it applies to), set it on the selected references, and list them as a schedule that you can save as CSV |
 | `TCIRCLE` |  | Draw a circle, slot or rectangle round each selected text. |
+| `TCOUNT` |  | Number many texts at once: before the text, after it, or in its place |
 | `TEXT` | `DT`, `DTEXT` | Single-line text; Enter starts the next line |
 | `TEXTEDIT` | `ED`, `DDEDIT` | Edit text in place: pick a text (or double-click one) (ED) |
 | `TEXTMASK` | `TMASK` | Put a background mask behind texts (the drawing's background or a color), or take it away. |
@@ -500,6 +501,7 @@ The few that are not the same, or not built:
 | `TOOLBARROWS` |  | Choose how many rows the toolbar uses: wrap to fit, 2, or 1 (Shift+Ctrl+F1) |
 | `TOOLPALETTES` | `TP` | TOOLPALETTES (TP) shows the Tool palettes panel: tabs of your own blocks, hatches and commands. Drag selected blocks or hatches from the drawing onto a tab, or right-click one while the panel is open. Click a tool to use it. Export saves the tabs as one file for someone else. The palettes are kept on this computer. |
 | `TOPAREA` |  | Make the bars above the drawing standard or compact |
+| `TORIENT` |  | Turn text that reads upside down, or give many texts one angle, each about its own middle |
 | `TOUCHCROSSHAIR` | `TCX` | Offset crosshair for drafting with a finger: one finger moves a crosshair that sits above and beside it, so the finger does not cover the pick point. Lifting the finger picks nothing; the Click button or a tap with a second finger picks at the crosshair, and holding Click while you move drags. A long press or the Enter button is Enter. Two fingers pan and zoom. Options: ON, OFF, Auto (on only where a finger is the only pointer), Distance, Side. |
 | `TOUR` | `TUTORIAL` | Take the six-step first-drawing tour again |
 | `TRIM` | `TR` | Cut objects back to where others cross them: click a piece, drag through several, or Shift+click to extend |

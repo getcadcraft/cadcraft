@@ -8,7 +8,7 @@
  *   installMyTools({ root, engine, host, el, t, ask, print, status, lookup, toggle, getvar, download, focusCommandLine })
  *     → { run(macro), data(), set(data), importCuix(bytes), importJson(text), exportJson(), keyFor(event) }
  */
-import { parseMacro } from './macro.js';
+import { parseMacro, playSteps } from './macro.js';
 import { cleanTools, emptyTools, exportTools, mergeTools, keyMap, iconFromBytes, MYTOOLS_KEY } from './mytools.js';
 import { keyOfEvent, keyProblem, normKey } from './shortcuts.js';
 import { readCuix } from './cuix.js';
@@ -30,7 +30,6 @@ export function installMyTools({ root, engine, el, t, ask, print, status, lookup
 
   // ---- running a macro: each step through the command line; a pause waits for the person's own answer ----
   let runToken = 0;
-  const tick = () => new Promise((r) => setTimeout(r, 0));
   async function untilAnswered(w) {
     for (let i = 0; i < 600000 / 30; i++) {   // (ten minutes at most)
       await new Promise((r) => setTimeout(r, 30));
@@ -44,22 +43,7 @@ export function installMyTools({ root, engine, el, t, ask, print, status, lookup
     if (!p.steps.length) return false;
     for (const c of p.commands) if (!lookup(c)) { print(t('mytools.run.missing', { cmd: c, label: label || macro.slice(0, 40) })); return false; }
     for (let round = 0; round < (p.repeat ? 1000 : 1); round++) {
-      for (const [i, s] of p.steps.entries()) {
-        if (my !== runToken) return false;   // another button started, or Esc
-        if (s.kind === 'cancel') { if (engine.busy) { engine.escape(); await engine.done; } continue; }
-        if (s.kind === 'toggle') { toggle(s.what); continue; }
-        if (s.kind === 'pause') {
-          await tick();
-          if (!engine.busy || !engine.waiting) continue;
-          await untilAnswered(engine.waiting);
-          continue;
-        }
-        const to = p.steps.findIndex((x, k) => k > i && x.kind !== 'send' && x.kind !== 'enter');
-        engine.ahead = () => p.steps.slice(i + 1, to < 0 ? undefined : to).map((x) => (x.kind === 'send' ? x.text : ''));   // what the button types next (purge-line.js)
-        engine.text(s.kind === 'send' ? s.text : '');
-        await tick();
-        engine.ahead = null;
-      }
+      if (!(await playSteps(p.steps, engine, { toggle, stopped: () => my !== runToken, answered: untilAnswered }))) return false;   // another button started, or Esc
       if (!p.repeat) break;
       if (engine.busy) await engine.done;
       if (my !== runToken) break;   // Esc ends a repeating button
