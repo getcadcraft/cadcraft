@@ -381,9 +381,36 @@ export class Doc {
     map.delete(id);
     this.pending.ops.push(op);
   }
+  /**
+   * OOPS: put objects that an earlier step removed back, as they were and where they were in the draw order. Inside a change. `gone` = that
+   * step's removals of one space. Under their own ids; in a live session as new objects, as anything drawn there. `pending.restored` has
+   * their ids: for the change hooks that deal with copies, these are none. → [[id it had, id it has], …]
+   */
+  restoreAll(gone, map = this.space) {
+    this.mustBeInChange();
+    const back = [], restored = (this.pending.restored ??= new Set());
+    for (const op of gone) {
+      const e = op.before;
+      if (map.has(op.id)) continue;
+      let id = op.id;
+      if (this.liveHook) id = this.add(e, map).id;
+      else {
+        if (!this.layers.has(e.layer)) ensureLayer(this, e.layer);
+        map.set(id, e);
+        this.pending.ops.push({ map, id, before: null, after: e });
+      }
+      restored.add(id);
+      back.push({ was: op.id, map, id, prev: op.prev ?? null, pos: op.pos ?? 0, sid: op.sid });
+    }
+    const from = [...map.keys()];
+    this.placeRestored(back);
+    const to = [...map.keys()];
+    if (to.some((id, i) => id !== from[i])) { Doc.applyOrder(map, from); this.reorder(to, map); }   // as an op of its own, so Redo has it too
+    return back.map((b) => [b.was, b.id]);
+  }
   /** ORS.4: before a removal, keep the space's draw order once for this change (one array, not one per object). */
   noteRemoval(op) {
-    if (op.map.size < 2) return;
+    if (op.map.size < 2 && !this.pending.snaps?.has(op.map)) return;
     const snaps = this.pending.snaps ||= new Map();
     let s = snaps.get(op.map);
     if (!s) { s = { keys: [...op.map.keys()], ops: [] }; snaps.set(op.map, s); }
@@ -775,6 +802,7 @@ export class Doc {
     this.current.dimstyle = typeof dimStyleName === 'string' && !/^standard$/i.test(dimStyleName) && this.dimStyles.has(dimStyleName) ? dimStyleName : null;
     applySession(this, cleanSession(arguments[0]?.session), arguments[0]?.currentLayer);   // FX.840: the current layer ($CLAYER), color, linetype, lineweight, text style and size, the styles' arrowheads
     this.undoStack.length = 0; this.redoStack.length = 0;
+    this.erased = null;   // OOPS
     this.version++;
     this.savedVersion = this.version;
     this.emit('load');

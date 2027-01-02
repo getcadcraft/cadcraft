@@ -1392,7 +1392,7 @@ export function writeDxf(doc, opts = {}) {
   w(0, 'SECTION'); w(2, 'HEADER');
   w(9, '$ACADVER'); w(1, 'AC1009');
   w(9, '$DWGCODEPAGE'); w(3, 'ANSI_1252');
-  w(9, '$INSBASE'); w(10, '0.0'); w(20, '0.0'); w(30, '0.0');
+  w(9, '$INSBASE'); w(10, f(doc.meta.insbase?.x || 0)); w(20, f(doc.meta.insbase?.y || 0)); w(30, '0.0');
   w(9, '$TEXTSIZE'); w(40, f(doc.current.textHeight));
   if (doc.current.layer && doc.layers.has(doc.current.layer) && doc.current.layer !== '0') { w(9, '$CLAYER'); w(8, layerName(doc.current.layer)); }   // FX.840: the current layer
   if (doc.current.dimstyle && !/^standard$/i.test(doc.current.dimstyle)) { w(9, '$DIMSTYLE'); w(2, r12Name(doc.current.dimstyle)); }   // the current dimension style (sg-2173)

@@ -17,7 +17,7 @@ export function reviewNoteHook(doc, ops) {
   if (!notesOf(doc).some((n) => n.on)) return;
   const byMap = new Map();   // map → Map(id → the object before this change)
   for (const op of ops) {
-    if (!op.map || op.id === undefined) continue;
+    if (!op.map || op.id === undefined || doc.pending?.restored?.has(op.id)) continue;
     let m = byMap.get(op.map);
     if (!m) byMap.set(op.map, m = new Map());
     if (!m.has(op.id)) m.set(op.id, op.before);

@@ -4236,6 +4236,62 @@
   "cmd.laymcur.help": "Make the layer of the object you pick current",
   "cmd.laymcur.pick": "Select object whose layer will become current",
   "cmd.laymcur.done": "{layer} is now the current layer.",
+  "oops.help": "Bring back what the last ERASE, BLOCK or WBLOCK took away, and keep what you did since",
+  "oops.done": {
+    "one": "{n} object is back.",
+    "other": "{n} objects are back."
+  },
+  "oops.none": "Nothing to bring back: nothing was erased in this drawing since it was opened.",
+  "oops.here": "What was erased last is back already.",
+  "oops.elsewhere": "What was erased last was on another sheet or in the model. Go there first, then type OOPS.",
+  "oops.noblock": {
+    "one": "{n} block reference stays away: its block is no longer in the drawing.",
+    "other": "{n} block references stay away: their blocks are no longer in the drawing."
+  },
+  "base.sheet": "The base point belongs to the model. Go there first, then type BASE.",
+  "base.help": "Set the drawing's base point: the point that goes to the insertion point when this drawing is put into another one",
+  "base.ask": "Enter base point",
+  "reverse.help": "Turn lines, polylines and splines round, so their first point becomes the last",
+  "reverse.select": "Select lines, polylines or splines to turn round",
+  "reverse.done": {
+    "one": "{n} object is turned round.",
+    "other": "{n} objects are turned round."
+  },
+  "reverse.other": {
+    "one": "{n} object is no line, polyline or spline and stays as it is.",
+    "other": "{n} objects are no lines, polylines or splines and stay as they are."
+  },
+  "reverse.constrained": {
+    "one": "{n} object has constraints and stays as it is.",
+    "other": "{n} objects have constraints and stay as they are."
+  },
+  "scaletext.help": "Give many texts a new height at once, each in its own place",
+  "scaletext.select": "Select text objects",
+  "scaletext.base": "Enter the point of each text that stays in place",
+  "scaletext.height": "Specify new text height",
+  "scaletext.match": "Match object",
+  "scaletext.factor": "Scale factor",
+  "scaletext.pick": "Select a text object with the desired height",
+  "scaletext.nottext": "That is no text.",
+  "scaletext.matched": "Height = {h}",
+  "scaletext.askfactor": "Specify scale factor",
+  "scaletext.positive": "It must be more than zero.",
+  "scaletext.other": {
+    "one": "{n} object is no text and stays as it is.",
+    "other": "{n} objects are no text and stay as they are."
+  },
+  "scaletext.done": {
+    "one": "{n} text changed.",
+    "other": "{n} texts changed."
+  },
+  "justifytext.help": "Change the justification of text without moving it",
+  "justifytext.select": "Select text objects",
+  "justifytext.ask": "Enter a justification option",
+  "justifytext.done": {
+    "one": "{n} text changed.",
+    "other": "{n} texts changed."
+  },
+  "opt.existing": "Existing",
   "layobj.cur.help": "Move the objects you select to the current layer",
   "layobj.cur.select": "Select objects to be changed to the current layer",
   "layobj.cur.done": {

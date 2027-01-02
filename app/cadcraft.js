@@ -291,6 +291,8 @@ import './textmask-cmd.js';   // TEXTMASK (0.5 WL.8, cad-files)
 import './wipeout-cmd.js';   // WIPEOUT (0.14 MW.337): wipeouts hide what is under them
 import './tcircle-cmd.js';   // TCIRCLE (0.14 MW.163)
 import './donut-cmd.js';   // DONUT, SOLID
+import './oops-cmd.js';   // OOPS, BASE, REVERSE
+import './scaletext-cmd.js';   // SCALETEXT, JUSTIFYTEXT
 import './layer-object-cmd.js';   // LAYCUR, LAYLCK, LAYULK, SETBYLAYER, LAYERP
 import './drafting-line-cmd.js';   // ORTHO, SNAP, -OSNAP, COLOR, REDRAW
 import './xclip-cmd.js';   // XCLIP (0.5 WL.16, cad-files)

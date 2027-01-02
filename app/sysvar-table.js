@@ -103,6 +103,14 @@ export const SYSVARS = new Map(Object.entries({
   DIMCEN: dimVar('cen', 2.5, { test: () => true }),   // s-3259: center mark size; below 0 = with center lines, 0 = no mark
   AREA: { get: (h) => h.engine.areaResult?.area ?? 0 },   // s-3259: what AREA measured last
   PERIMETER: { get: (h) => h.engine.areaResult?.perimeter ?? 0 },
+  INSBASE: {   // BASE (oops-cmd.js)
+    get: (h) => { const b = h.doc.meta.insbase; return [b?.x || 0, b?.y || 0, 0]; },
+    set: (h, v) => {
+      if (!Array.isArray(v) || v.length < 2 || !v.every((x) => Number.isFinite(x))) return bad();
+      h.doc.change('SETVAR', () => h.doc.setMeta({ insbase: { x: v[0], y: v[1] } }));
+      return true;
+    },
+  },
   DIMAUNIT: dimVar('aunit', 0, { int: true, test: (v) => v >= 0 && v <= 3 }),
   DIMADEC: dimVar('adec', 0, { int: true, test: (v) => v >= 0 && v <= 8 }),
   DIMAZIN: dimVar('azin', 0, { int: true, test: (v) => v >= 0 && v <= 3 }),

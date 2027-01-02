@@ -62,6 +62,8 @@ While the box is open, {{key:Space}} types a space and {{key:Enter}} starts a ne
 | Middle, MC | The middle of the text, both across and up and down |
 | TL | The top-left corner |
 
+To change the justification of text that is there already, use {{cmd:JUSTIFYTEXT}}: the text stays where it is. {{cmd:SCALETEXT}} gives many texts a new height at once, each in its own place.
+
 ## Edit text
 
 1. Double-click a text object. It opens in the same box as new paragraph text, with the cursor at the end.

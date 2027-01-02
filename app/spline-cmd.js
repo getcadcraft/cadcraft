@@ -14,6 +14,7 @@ import { t } from './i18n.js';
 import { colorFields } from './book-color.js';   // FX.860: a new object made from another takes its color book name too
 import { commandRegistry } from './commands.js';
 import { joinEntities, distToEntity, normAngle } from './geom.js';
+import { turnTies } from './dims-assoc.js';
 import * as S from './spline.js';
 import { inRoutine, nextAnswers, isObjects } from './routine-answers.js';
 import { splineToArcs, segsToPts, defaultTol } from './splarcs.js';   // ORS2.4: a spline as a polyline of arcs
@@ -357,7 +358,7 @@ def('PEDIT', ['PE'], async (c) => {
     else if (k === 'S') apply('PEDIT', (e) => curvePoly(e, 'cubic'));
     else if (k === 'D') { if (!hasCurve) c.print(t('cmd.pedit.nodecurve')); apply('PEDIT', (e) => decurvePoly(e)); }
     else if (k === 'L') apply('PEDIT', (e) => ({ ...e, lgen: e.lgen === false ? true : false }));
-    else if (k === 'R') apply('PEDIT', (e) => reversePoly(e));
+    else if (k === 'R') apply('PEDIT', (e) => { turnTies(c.doc, e); return reversePoly(e); });
     else if (k === 'J') {
       // a LISP routine gives a fuzz distance only after Multiple, and then no more objects: the ones it chose are joined
       const routine = inRoutine(c, 'PEDIT'), [next, after] = nextAnswers(c);

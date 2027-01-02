@@ -60,7 +60,7 @@ export function wblockDoc(doc, { ids = null, block = null, whole = false, base =
   for (const l of clip.layers) if (doc.layers.get(l.name)?.linetype) used.lt.add(doc.layers.get(l.name).linetype);
   out.load({
     entities, layers: clip.layers.map((l) => ({ ...doc.layers.get(l.name), ...l })), blocks: clip.blocks,
-    meta: { name: doc.meta.name || 'Drawing1', units: doc.meta.units || '' },
+    meta: { name: doc.meta.name || 'Drawing1', units: doc.meta.units || '', ...(whole && doc.meta.insbase ? { insbase: doc.meta.insbase } : {}) },
     linetypes: [...doc.linetypes.values()].filter((l) => used.lt.has(l.name)),
     textStyles: [...doc.textStyles].filter(([n]) => used.text.has(n)),
     dimStyles: [...doc.dimStyles].filter(([n]) => used.dim.has(n)),

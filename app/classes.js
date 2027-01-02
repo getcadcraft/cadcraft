@@ -308,7 +308,7 @@ export function stampActiveClass(doc, ops) {
   if (cls === NONE) return;
   const rec = getClass(doc, cls);
   for (const op of ops) {
-    if (!op.map || op.before !== null || !op.after || op.after.type === 'viewport') continue;
+    if (!op.map || op.before !== null || !op.after || op.after.type === 'viewport' || doc.pending?.restored?.has(op.id)) continue;
     if (op.after.xd?.[APP]) continue;
     if (op.map.get(op.id) !== op.after) continue;   // changed again in this step
     doc.update(op.id, withClass(op.after, cls, rec?.auto ? BY_ALL : 0), op.map);
